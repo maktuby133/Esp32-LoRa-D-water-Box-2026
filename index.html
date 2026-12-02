@@ -873,10 +873,12 @@
             <span style="display:flex;align-items:center;gap:3px;font-size:0.65rem;color:var(--gray);font-weight:600;">
               <span style="width:10px;height:2px;background:#38b000;border-radius:2px;display:inline-block;"></span>L
             </span>
-            <button class="hist-period-btn active" id="btn30m" onclick="setPeriod(30)">30m</button>
+            <button class="hist-period-btn active" id="btn30m" aria-pressed="true" onclick="setPeriod(30)">30m</button>
             <button class="hist-period-btn" id="btn1h"  onclick="setPeriod(60)">1h</button>
             <button class="hist-period-btn" id="btn6h"  onclick="setPeriod(360)">6h</button>
-            <button class="hist-period-btn" id="btnAll" onclick="setPeriod(0)">Tudo</button>
+            <button class="hist-period-btn" id="btn12h" aria-pressed="false" onclick="setPeriod(720)">12h</button>
+            <button class="hist-period-btn" id="btn24h" aria-pressed="false" onclick="setPeriod(1440)">24h</button>
+            <button class="hist-period-btn" id="btnAll" aria-pressed="false" onclick="setPeriod(0)">Tudo</button>
           </div>
         </div>
         <div id="histChartEmpty" style="display:none;flex:1;align-items:center;justify-content:center;text-align:center;color:var(--gray);font-size:0.78rem;">
@@ -885,6 +887,7 @@
         <div id="histChartWrapper" style="flex:1;min-height:0;overflow:hidden;position:relative;">
           <canvas id="histChart"></canvas>
         </div>
+        <p id="histConsumoPeriodo" style="margin:4px 0 0;font-size:0.75rem;color:var(--gray);flex-shrink:0;">Consumo estimado no período: —</p>
       </div>
     </div>
 
@@ -1302,6 +1305,7 @@
       timestamp:   Date.now(),
       percentage:  currentData.percentage,
       liters:      currentData.liters,
+      volumeValido: payload.liters != null && payload.liters !== '' && Number.isFinite(Number(payload.liters)),
       distance:    currentData.distance,
       status:      sensorOK ? (isCached ? 'cached' : 'normal') : 'sensor_error',
       lora_signal: { quality: currentData.quality, rssi: currentData.rssi }
@@ -1432,7 +1436,7 @@
 
   // ── Gráfico Histórico ────────────────────────────────────────────────────
   let histChart      = null;
-  let periodoMinutos = 30;   // período ativo: 30min, 60min ou 0=tudo
+  let periodoMinutos = 30;
 
   function abrirModalStats() {
     atualizarEstatisticas();
@@ -1650,10 +1654,34 @@
 
   function setPeriod(min) {
     periodoMinutos = min;
-    ['btn30m','btn1h','btn6h','btnAll'].forEach(id => document.getElementById(id).classList.remove('active'));
-    const map = {30:'btn30m', 60:'btn1h', 360:'btn6h', 0:'btnAll'};
-    document.getElementById(map[min]).classList.add('active');
+    const buttons = {30:'btn30m', 60:'btn1h', 360:'btn6h', 720:'btn12h', 1440:'btn24h', 0:'btnAll'};
+    Object.entries(buttons).forEach(([periodo, id]) => {
+      const button = document.getElementById(id);
+      const ativo = Number(periodo) === min;
+      button.classList.toggle('active', ativo);
+      button.setAttribute('aria-pressed', String(ativo));
+    });
     atualizarGrafico();
+  }
+
+  function calcularConsumoEstimado(leituras) {
+    let anterior = null;
+    let total = 0;
+    let comparacoes = 0;
+    for (const leitura of leituras) {
+      if (leitura.status === 'cached') continue;
+      if (leitura.status === 'sensor_error' || leitura.volumeValido === false ||
+          !Number.isFinite(leitura.liters) || leitura.liters < 0) {
+        anterior = null;
+        continue;
+      }
+      if (anterior !== null) {
+        total += Math.max(0, anterior - leitura.liters);
+        comparacoes++;
+      }
+      anterior = leitura.liters;
+    }
+    return comparacoes > 0 ? total : null;
   }
 
   function atualizarGrafico() {
@@ -1663,14 +1691,18 @@
       const corte = Date.now() - periodoMinutos * 60 * 1000;
       todosNoPeriodo = todosNoPeriodo.filter(i => i.timestamp >= corte);
     }
-    let dados      = todosNoPeriodo.filter(i => i.status !== 'sensor_error');
-    let errosSensor = todosNoPeriodo.filter(i => i.status === 'sensor_error');
-    dados = dados.slice().reverse();  // mais antigo primeiro
-    errosSensor = errosSensor.slice().reverse();
+    todosNoPeriodo.sort((a, b) => a.timestamp - b.timestamp);
+    const consumo = calcularConsumoEstimado(todosNoPeriodo);
+    document.getElementById('histConsumoPeriodo').textContent = 'Consumo estimado no período: ' +
+      (consumo === null ? '—' : consumo.toLocaleString('pt-BR', {maximumFractionDigits: 1}) + ' L');
+    let dados = todosNoPeriodo.filter(i => i.status !== 'sensor_error');
+    const errosSensor = todosNoPeriodo.filter(i => i.status === 'sensor_error');
 
     // ── agregação por intervalo — evita gráfico poluído com muitos pontos ──
     const intervaloMs =
       periodoMinutos === 0   ? 10 * 60 * 1000 :   // Tudo  → média cada 10min
+      periodoMinutos >= 1440 ? 15 * 60 * 1000 :   // 24h   → média cada 15min
+      periodoMinutos >= 720  ? 10 * 60 * 1000 :   // 12h   → média cada 10min
       periodoMinutos >= 360  ?  5 * 60 * 1000 :   // 6h    → média cada 5min
       periodoMinutos >= 60   ?  2 * 60 * 1000 :   // 1h    → média cada 2min
                                 0;                 // 30m   → sem agregação
@@ -1706,7 +1738,10 @@
     emptyEl.style.display   = 'none';
     wrapperEl.style.display = 'block';
 
-    const labels    = dados.map(i => new Date(i.timestamp).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit', second:'2-digit'}));
+    const formatoHora = periodoMinutos === 0 || periodoMinutos >= 720
+      ? {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}
+      : {hour:'2-digit', minute:'2-digit', second:'2-digit'};
+    const labels = dados.map(i => new Date(i.timestamp).toLocaleString('pt-BR', formatoHora));
     const dataPct   = dados.map(i => i.percentage);
     const dataLit   = dados.map(i => i.liters);
 
@@ -1940,6 +1975,7 @@
             timestamp:   ts,
             percentage:  pct,
             liters:      lit,
+            volumeValido: r.liters != null && r.liters !== '' && Number.isFinite(Number(r.liters)),
             distance:    dist,
             level:       parseInt(r.level) || 0,
             status:      sOK ? 'normal' : 'sensor_error',
