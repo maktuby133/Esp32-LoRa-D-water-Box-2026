@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
   <title>🌊 Monitor Caixa d'Água</title>
   
-  <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   
@@ -605,41 +604,14 @@
   <!-- Loading Overlay — aparece no boot e some ao receber o primeiro dado retained -->
   <div id="loadingOverlay">
     <div class="loading-spinner"></div>
-    <div class="loading-text">Conectando ao broker MQTT...</div>
-    <div class="loading-sub" id="loadingSub">Aguardando dados retidos...</div>
+    <div class="loading-text">Conectando ao painel...</div>
+    <div class="loading-sub" id="loadingSub">Aguardando leitura...</div>
   </div>
 
-  <!-- Tela de código -->
   <div id="codigoScreen" class="show">
     <div class="codigo-card">
-      <span class="codigo-icon">📡</span>
       <h2>Monitor Caixa d'Água</h2>
-      <p>Digite o <strong>código do dispositivo</strong> que está na etiqueta colada no seu receptor.</p>
-      <div class="codigo-input-wrap">
-        <input class="codigo-input" id="codigoInput" type="text"
-               maxlength="6" placeholder="A1B2C3"
-               autocomplete="off" autocorrect="off"
-               autocapitalize="characters" spellcheck="false">
-      </div>
-      <div style="text-align:left;margin-bottom:14px;">
-        <input class="codigo-input" id="mqttHost" type="text" placeholder="host.s1.eu.hivemq.cloud"
-               autocomplete="off" spellcheck="false"
-               style="font-size:0.8rem;letter-spacing:0;text-transform:none;margin-bottom:8px;">
-        <input class="codigo-input" id="mqttUser" type="text" placeholder="Usuário MQTT"
-               autocomplete="off" spellcheck="false"
-               style="font-size:0.8rem;letter-spacing:0;text-transform:none;margin-bottom:8px;">
-        <input class="codigo-input" id="mqttPass" type="password" placeholder="Senha MQTT"
-               autocomplete="off"
-               style="font-size:0.8rem;letter-spacing:0;text-transform:none;">
-      </div>
-      <button class="codigo-btn" id="codigoBtn" onclick="confirmarCodigo()">
-        <i class="fas fa-plug"></i> Conectar
-      </button>
-      <div class="codigo-erro-msg" id="codigoErro"></div>
-      <label class="codigo-lembrar">
-        <input type="checkbox" id="lembrarCodigo" checked>
-        Lembrar neste aparelho
-      </label>
+      <p id="acessoMsg" role="status">Abra o QR de acesso gerado pelo receptor.</p>
     </div>
   </div>
 
@@ -647,22 +619,17 @@
     <div class="header">
       <h1><i class="fas fa-water"></i> Monitor de Caixa d'Água</h1>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px;">
-        <span class="device-badge" id="deviceBadge" onclick="trocarDispositivo()" title="Clique para trocar">
+        <span class="device-badge" id="deviceBadge">
           <i class="fas fa-microchip"></i> <span id="deviceBadgeText">--</span>
         </span>
         <div class="mqtt-badge connecting" id="mqttStatus">
           <i class="fas fa-broadcast-tower"></i> <span>Conectando...</span>
         </div>
         <!-- Badge de dado em cache -->
-        <span id="cacheBadge"><i class="fas fa-database"></i> Dado retido</span>
+        <span id="cacheBadge"><i class="fas fa-database"></i> Última leitura</span>
         <!-- Botão de estatísticas -->
         <span id="lastUpdateBig" onclick="abrirModalStats()" title="Ver estatísticas do dia" style="cursor:pointer;"><i class="fas fa-chart-bar"></i> <span id="lastUpdateBigText">Estatísticas</span></span>
       </div>
-    </div>
-
-    <div id="mqttDiagBanner" style="display:none; background:#fff3cd; border:2px solid #ffc107; border-radius:8px; padding:10px 14px; margin-bottom:8px; font-size:0.82rem; color:#856404;">
-      <strong>⚠️ Erro MQTT:</strong> <span id="mqttDiagMsg">—</span><br>
-      <small>Broker: <code id="mqttDiagHost">—</code> | Usuário: <code id="mqttDiagUser">—</code></small>
     </div>
 
     <div id="alertTransmitter" class="alert-banner alert-transmitter">
@@ -923,22 +890,6 @@
   // ║   Host, usuário e senha são digitados na tela de     ║
   // ║   entrada e ficam só no navegador do usuário.        ║
   // ╚══════════════════════════════════════════════════════╝
-  const STORAGE_MQTT_KEY = 'mqtt_cfg';
-  const MQTT_CONFIG = {
-    host: '', port: 8884, username: '', password: '',
-    clientId: 'dash-lora-' + Math.random().toString(36).substr(2, 8)
-  };
-  function carregarMqttCfg() {
-    try {
-      const c = JSON.parse(localStorage.getItem(STORAGE_MQTT_KEY) || 'null');
-      if (c && c.host && c.username && c.password) { Object.assign(MQTT_CONFIG, c); return true; }
-    } catch(e) {}
-    return false;
-  }
-
-  const SHEETS_URL = 'https://script.google.com/macros/s/AKfycbzCJtxrAJR7AozWL4Q7E4kjcAQT-KrQXP_8P-EXCd-34l01DwWYxu0kwLtva6ytgGFp/exec';
-
-  let TOPICS    = { dados: '', status: '', comandos: '' };
   let deviceMac = '';
 
   // ╔══════════════════════════════════════════════════════╗
@@ -954,7 +905,6 @@
   const TRANSMITTER_TIMEOUT  = 110000;       // 40s = 1 ciclo + 10s margem
   const RECEPTOR_TIMEOUT     = 120000;      // 2min — receptor sempre online
 
-  let client                 = null;
   // histChart declarado dentro de atualizarGrafico
   let savedCapacityTotal     = 0;
   let currentData            = {};
@@ -972,7 +922,6 @@
   let pageHiddenAt           = null;
   let dadoRetained           = false;
   let transmitterOfflineSince = null;
-  let receptorReportedOffline = false;
 
 
   // ── Loading overlay ──────────────────────────────────
@@ -1077,12 +1026,6 @@
     }
   }
 
-  function processarStatus(payload) {
-    if (payload.online === true || payload.heartbeat === true || payload.status === 'online') {
-      if (!receptorOnline) atualizarStatusReceptor(true, 'Online');
-    }
-  }
-
   function iniciarVerificacaoTimeout() {
     if (timeoutCheckInterval) clearInterval(timeoutCheckInterval);
     const dashboardConnectTime = Date.now();
@@ -1171,8 +1114,8 @@
         liters:     ultimoValorValido ? ultimoValorValido.liters     : 0,
         distance:   ultimoValorValido ? ultimoValorValido.distance   : 0,
         level:      ultimoValorValido ? ultimoValorValido.level      : 0,
-        rssi:       payload.lora_rssi || -100,
-        quality:    payload.signal_quality || 0,
+        rssi:       Number(payload.lora_rssi) || -100,
+        quality:    Number(payload.signal_quality) || 0,
         wifiRssi:   payload.wifi_rssi || 0,
         sensorOk:   false, erro: true,
         batVoltage: parseFloat(payload.bat_voltage) || 0,
@@ -1189,8 +1132,8 @@
         liters:     parseInt(payload.liters)        || 0,
         distance:   parseFloat(payload.distance)    || 0,
         level:      parseInt(payload.level)         || 0,
-        rssi:       payload.lora_rssi               || -100,
-        quality:    payload.signal_quality          || 0,
+        rssi:       Number(payload.lora_rssi)       || -100,
+        quality:    Number(payload.signal_quality)  || 0,
         wifiRssi:   payload.wifi_rssi               || 0,
         sensorOk:   true, erro: false,
         batVoltage: parseFloat(payload.bat_voltage) || 0,
@@ -1215,7 +1158,7 @@
       lora_signal: { quality: currentData.quality, rssi: currentData.rssi }
     };
     historico.unshift(registro);
-    if (historico.length > 50) historico.pop();  // MQTT mantém 50; Sheets expande depois
+    if (historico.length > 1440) historico.pop();
 
     atualizarInterface(isCached);
     atualizarHistorico(isCached);
@@ -1400,69 +1343,11 @@
   let notifAtiva        = localStorage.getItem('notif_ativa') !== 'false'; // unica declaracao
   let _notifCriticaFired    = false;
   let _notifEnchimentoFired = false;
-  let _swRegistration   = null; // registration do Service Worker
-
-  const SERVER_URL = 'https://esp32-lora-d-water-box-2026-production.up.railway.app';
-
-  // Registra SW e faz subscribe Web Push no servidor
-  async function _registrarSW() {
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-      adicionarLog('⚠️ Navegador não suporta notificações em background', 'warning');
-      return;
-    }
-    try {
-      const reg = await navigator.serviceWorker.register('sw.js');
-      _swRegistration = reg;
-      await navigator.serviceWorker.ready;
-      console.log('[SW] Registrado e ativo');
-      adicionarLog('✅ Service Worker ativo');
-
-      // Buscar VAPID public key do servidor
-      const res     = await fetch(SERVER_URL + '/vapid-public-key');
-      const { key } = await res.json();
-
-      // Criar ou recuperar subscription Web Push
-      let sub = await reg.pushManager.getSubscription();
-      if (!sub) {
-        sub = await reg.pushManager.subscribe({
-          userVisibleOnly:      true,
-          applicationServerKey: _urlBase64ToUint8Array(key)
-        });
-      }
-
-      // Registrar subscription no servidor com os limites atuais
-      await fetch(SERVER_URL + '/subscribe', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({
-          deviceId:      deviceMac,
-          subscription:  sub.toJSON(),
-          nivelCritico:  NIVEL_CRITICO,
-          nivelEnchendo: NIVEL_ENCHENDO
-        })
-      });
-
-      adicionarLog('✅ Notificações em background ativas');
-      console.log('[PUSH] Subscription registrada no servidor');
-    } catch(e) {
-      console.warn('[SW] Erro:', e.message);
-      adicionarLog('⚠️ Falha ao registrar notificações: ' + e.message, 'warning');
-    }
-  }
-
-  // Converte VAPID key de base64 para Uint8Array
-  function _urlBase64ToUint8Array(base64String) {
-    const padding = '='.repeat((4 - base64String.length % 4) % 4);
-    const base64  = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
-    const raw     = atob(base64);
-    return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
-  }
 
   function pedirPermissaoNotificacao() {
     if (!('Notification' in window)) return;
     if (Notification.permission === 'granted') {
       notifPermissao = true;
-      _registrarSW();
       return;
     }
     if (Notification.permission !== 'denied') {
@@ -1472,32 +1357,14 @@
           notifAtiva = true;
           localStorage.setItem('notif_ativa', 'true');
           adicionarLog('🔔 Notificações ativadas');
-          _registrarSW();
         }
       });
     }
   }
 
-  /**
-   * Envia notificação.
-   * — Com SW ativo: usa registration.showNotification() → funciona em background e aba fechada
-   * — Sem SW: usa new Notification() → só funciona com aba aberta
-   */
-  // Ícone da notificação: opcional. Coloque aqui a URL de uma imagem (ex.: 'icon.png') se quiser um ícone próprio.
-  const _NOTIF_ICON = '';
-
   function enviarNotificacao(titulo, corpo) {
-    if (Notification.permission !== 'granted') return;
-    const opts = { body: corpo, tag: titulo, renotify: true };
-    if (_NOTIF_ICON) opts.icon = _NOTIF_ICON;
-    // Usa SW via registration.showNotification() — funciona com aba aberta/minimizada
-    if (_swRegistration) {
-      _swRegistration.showNotification(titulo, opts).catch(() => {
-        try { new Notification(titulo, opts); } catch(e) {}
-      });
-    } else {
-      try { new Notification(titulo, opts); } catch(e) {}
-    }
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    try { new Notification(titulo, { body: corpo, tag: titulo }); } catch (erro) {}
   }
 
   const NOTIF_REPEAT_MS = 10 * 1000; // repete a cada 10s (TESTE)
@@ -1809,7 +1676,7 @@
   function updateConnectionStatus(connected) {
     const badge = document.getElementById('mqttStatus');
     if (connected) {
-      badge.innerHTML = '<i class="fas fa-check-circle"></i> <span>MQTT Online</span>';
+      badge.innerHTML = '<i class="fas fa-check-circle"></i> <span>Painel online</span>';
       badge.className = 'mqtt-badge';
     } else {
       badge.innerHTML = '<i class="fas fa-times-circle"></i> <span>Offline</span>';
@@ -1817,337 +1684,130 @@
     }
   }
 
-  // ╔══════════════════════════════════════════════════════╗
-  // ║         HISTÓRICO DO GOOGLE SHEETS                   ║
-  // ╚══════════════════════════════════════════════════════╝
-  function carregarHistoricoSheets(deviceCode) {
-    const url = `${SHEETS_URL}?device=${deviceCode}&limit=1440`;
-    console.log('[Sheets] Buscando:', url);
-    fetch(url)
-      .then(r => {
-        console.log('[Sheets] HTTP status:', r.status, r.ok);
-        return r.text();
-      })
-      .then(text => {
-        console.log('[Sheets] Resposta bruta:', text.slice(0, 300));
-        let json;
-        try { json = JSON.parse(text); } catch(e) { console.error('[Sheets] JSON inválido:', e); return; }
-        console.log('[Sheets] status:', json.status, '| count:', json.count, '| primeiro:', JSON.stringify(json.data && json.data[0]));
-        if (json.status !== 'ok' || !json.data || json.data.length === 0) return;
+  let ultimoRegistro = null;
 
-        // Converte cada linha do Sheets para o formato do array historico[]
-        // As linhas já vêm do mais recente para o mais antigo (doGet faz slice reverso)
-        const registros = json.data.map(r => {
-          // datetime do Sheets vem como string tipo "Mon Apr 21 2025 14:30:00 GMT..."
-          const ts = r.datetime ? new Date(r.datetime).getTime() : Date.now();
-          const pct  = parseInt(r.percentage) || 0;
-          const lit  = parseInt(r.liters)     || 0;
-          const dist = parseFloat(r.distance) || 0;
-          const sOK  = r.sensor_ok === true || r.sensor_ok === 'true' || r.sensor_ok === 1;
-          return {
-            timestamp:   ts,
-            percentage:  pct,
-            liters:      lit,
-            distance:    dist,
-            level:       parseInt(r.level) || 0,
-            status:      sOK ? 'normal' : 'sensor_error',
-            lora_signal: { quality: calcularQualidadeSinal(parseFloat(r.rssi) || -100), rssi: parseFloat(r.rssi) || -100 },
-            fromSheets:  true
-          };
-        });
+  function mostrarAcesso(texto) {
+    document.getElementById('acessoMsg').textContent = texto;
+    document.getElementById('codigoScreen').classList.add('show');
+    document.getElementById('mainContainer').style.display = 'none';
+    ocultarLoading(texto);
+    currentData = null;
+    historico = [];
+    clearInterval(timeoutCheckInterval);
+  }
 
-        // Só insere registros do Sheets que não existem ainda no array em memória
-        // (evita duplicar pontos que já chegaram via MQTT)
-        const tsEmMemoria = new Set(historico.map(h => h.timestamp));
-        let inseridos = 0;
-        registros.forEach(reg => {
-          if (!tsEmMemoria.has(reg.timestamp)) {
-            historico.push(reg);
-            inseridos++;
+  async function consultarPainel() {
+    try {
+      const resposta = await fetch(deviceMac ? '/api/state' : '/api/state?history=1', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+      if (resposta.status === 401) {
+        mostrarAcesso('Abra um QR válido gerado no portal do receptor.');
+        return;
+      }
+      if (!resposta.ok) throw new Error('Serviço indisponível');
+      const estado = await resposta.json();
+      const agora = Date.now();
+
+      if (!deviceMac) {
+        deviceMac = estado.id;
+        document.getElementById('deviceBadgeText').textContent = deviceMac;
+        document.getElementById('codigoScreen').classList.remove('show');
+        document.getElementById('mainContainer').style.display = 'block';
+        iniciarVerificacaoTimeout();
+      }
+
+      if (deviceMac !== estado.id) { location.reload(); return; }
+      updateConnectionStatus(true);
+      lastReceptorContactTime = estado.heartbeatAt
+        ? agora - Math.max(0, estado.now - estado.heartbeatAt) * 1000 : agora;
+      if (!estado.heartbeatAt || agora - lastReceptorContactTime >= RECEPTOR_TIMEOUT) {
+        atualizarStatusReceptor(false);
+        ocultarLoading('Sem comunicação com o receptor');
+      } else {
+        if (!receptorOnline) atualizarStatusReceptor(true);
+        if (!estado.reading || (estado.now - estado.updatedAt) * 1000 >= TRANSMITTER_TIMEOUT) {
+          transmitterActive = false;
+          document.getElementById('alertTransmitter').classList.add('show');
+          zerarInterfaceOffline('transmitter');
+          ocultarLoading('Sem leitura recente do transmissor');
+        } else if (estado.updatedAt !== ultimoRegistro || !transmitterActive) {
+          const leitura = estado.reading;
+          const primeira = ultimoRegistro === null;
+          ultimoRegistro = estado.updatedAt;
+          lastDataMessageTime = agora - Math.max(0, estado.now - estado.updatedAt) * 1000;
+          transmitterActive = true;
+          transmitterOfflineSince = null;
+          window._transmitterAlertFired = false;
+          document.getElementById('alertTransmitter').classList.remove('show');
+          const percentual = Number(leitura.percentage);
+          const distancia = Number(leitura.distance);
+          const sensorOK = leitura.sensor_ok === true && Number.isFinite(percentual) &&
+            percentual >= 0 && percentual <= 100 && Number.isFinite(distancia) && distancia > 0;
+          if (sensorOK) {
+            ultimoValorValido = { percentage: percentual, liters: Number(leitura.liters),
+              distance: distancia, level: Number(leitura.level) };
+            leiturasConsecutivasErradas = 0;
+          } else {
+            leiturasConsecutivasErradas++;
           }
-        });
+          leitura.epoch = estado.updatedAt;
+          leitura.datetime = new Date(estado.updatedAt * 1000).toLocaleTimeString('pt-BR');
+          processarDados(leitura, sensorOK, primeira);
+        }
+      }
 
-        if (inseridos === 0) return;
-
-        // Ordena do mais recente para o mais antigo (padrão do array historico[])
-        historico.sort((a, b) => b.timestamp - a.timestamp);
-        if (historico.length > 1500) historico.length = 1500;
-
-        // Atualiza tabela e gráfico com os dados históricos
+      if (Array.isArray(estado.history)) {
+        historico = estado.history.map(({ at, reading }) => ({
+          timestamp: at * 1000,
+          percentage: Number(reading.percentage),
+          liters: Number(reading.liters),
+          distance: Number(reading.distance),
+          level: Number(reading.level),
+          status: reading.sensor_ok ? 'normal' : 'sensor_error',
+          lora_signal: { quality: Number(reading.signal_quality) || 0, rssi: Number(reading.lora_rssi) || -100 }
+        }));
         atualizarHistorico(false);
         atualizarGrafico();
         atualizarEstatisticas();
-        console.log('[Sheets] historico total:', historico.length, '| inseridos:', inseridos, '| mais antigo:', new Date(historico[historico.length-1]?.timestamp).toLocaleTimeString());
-        adicionarLog(`📊 ${inseridos} registros carregados do Sheets`);
-      })
-      .catch(err => {
-        console.error('[Sheets] ERRO no fetch:', err);
-        adicionarLog('⚠️ Não foi possível carregar histórico do Sheets', 'warning');
-      });
-  }
-
-  function connectMQTT() {
-    const port = /\.emqxsl\.com$/i.test(MQTT_CONFIG.host) ? 8084 : MQTT_CONFIG.port;
-    const url = `wss://${MQTT_CONFIG.host}:${port}/mqtt`;
-    adicionarLog('🔄 Conectando ao broker MQTT...');
-    document.getElementById('loadingSub').textContent = 'Conectando ao broker...';
-    try {
-      client = mqtt.connect(url, {
-        username:           MQTT_CONFIG.username,
-        password:           MQTT_CONFIG.password,
-        clientId:           MQTT_CONFIG.clientId,
-        protocol:           'wss',
-        clean:              true,
-        rejectUnauthorized: false,
-        reconnectPeriod:    3000,
-        connectTimeout:     8000,
-        keepalive:          30
-      });
-    } catch(e) {
-      adicionarLog('❌ Falha ao iniciar MQTT: ' + e.message);
-      updateConnectionStatus(false);
-      ocultarLoading('Erro de conexão');
-      return;
-    }
-
-    client.on('connect', () => {
-      updateConnectionStatus(true);
-      adicionarLog('✅ Dashboard conectado');
-      document.getElementById('mqttDiagBanner').style.display = 'none';
-      document.getElementById('loadingSub').textContent = 'Recebendo dados retidos...';
-      iniciarVerificacaoTimeout();
-      client.subscribe([TOPICS.dados, TOPICS.status], err => {
-        if (!err) {
-          lastReceptorStatusTime = Date.now();
-          // Se em 3s não chegou nada retained, esconde o loading mesmo assim
-          setTimeout(() => ocultarLoading('Aguardando transmissor...'), 3000);
-        }
-      });
-    });
-
-    client.on('reconnect',   ()  => adicionarLog('🔄 Reconectando ao broker...', 'warning'));
-    client.on('disconnect',  ()  => { updateConnectionStatus(false); if (lastDataMessageTime) zerarInterfaceOffline('receptor'); });
-    client.on('error', err => {
-      const msg = err.message || String(err);
-      adicionarLog('❌ Erro MQTT: ' + msg);
-      updateConnectionStatus(false);
-      document.getElementById('mqttDiagBanner').style.display = 'block';
-      document.getElementById('mqttDiagMsg').textContent  = msg;
-      document.getElementById('mqttDiagUser').textContent = MQTT_CONFIG.username;
-      document.getElementById('mqttDiagHost').textContent = MQTT_CONFIG.host + ':' + port;
-      ocultarLoading('Erro: ' + msg);
-      if (lastDataMessageTime) zerarInterfaceOffline('receptor');
-    });
-
-    client.on('message', (topic, message, packet) => {
-      try {
-        lastAnyMessageTime = Date.now();
-        const payload  = JSON.parse(message.toString());
-        console.log('[MSG]', new Date().toLocaleTimeString(), topic, 'retain:', packet?.retain, 'cached:', payload.cached, 'pct:', payload.percentage);
-
-        // ── /status retained: LWT e estado do transmissor ──
-        if (packet && packet.retain && topic === TOPICS.status) {
-          if (payload.online === false && payload.heartbeat !== true) {
-            ocultarLoading('Receptor offline ❌');
-            zerarInterfaceOffline('receptor');
-            return;
-          }
-          if (payload.heartbeat === true && payload.transmitter_online === false) {
-            receptorReportedOffline       = true;
-            transmitterActive             = false;
-            transmitterOfflineSince       = Date.now();
-            window._transmitterAlertFired = true;
-            ocultarLoading('Transmissor offline ❌');
-            document.getElementById('alertTransmitter').classList.add('show');
-            zerarInterfaceOffline('transmitter');
-            adicionarLog('⚠️ Receptor informa: transmissor offline', 'alert');
-            return;
-          }
-          if (payload.heartbeat === true && payload.transmitter_online === true) {
-            receptorReportedOffline = false;
-          }
-        }
-
-        // ── Filtro deviceID ──
-        if (topic === TOPICS.dados && payload.deviceID && deviceMac && payload.deviceID !== deviceMac) {
-          adicionarLog(`🚫 Dado ignorado: esperado ${deviceMac}, recebido ${payload.deviceID}`, 'warning');
-          return;
-        }
-
-        if (topic === TOPICS.dados) {
-          const isCached   = payload.cached === true;
-          const isRetained = !isCached && !!(packet && packet.retain);
-
-          // Qualquer pacote no /dados prova que o receptor está online
-          lastReceptorContactTime = Date.now();
-          if (!receptorOnline) atualizarStatusReceptor(true, 'Online');
-
-          if (isCached || isRetained) {
-            // ── DADO RETIDO / CACHE ──
-            if (receptorReportedOffline) return;
-            dadoRetained = true;
-            lastDataMessageTime           = Date.now();
-            secondsWithoutData            = 0;
-            transmitterActive             = true;
-            window._transmitterAlertFired = false;
-            document.getElementById('alertTransmitter').classList.remove('show');
-            let sensorOK = payload.sensor_ok;
-            const distancia  = parseFloat(payload.distance);
-            const percentual = parseInt(payload.percentage);
-            if (sensorOK !== false && (distancia < 0 || distancia === 0 || percentual < 0)) sensorOK = false;
-            if (sensorOK) {
-              ultimoValorValido = { percentage: percentual, liters: parseInt(payload.liters), distance: distancia, level: parseInt(payload.level) };
-            }
-            payload.signal_quality = calcularQualidadeSinal(payload.lora_rssi || -100);
-            processarDados(payload, sensorOK, true);
-
-            // SEMPRE recalcula pelo epoch — corrige falso offline após reconexão MQTT
-            {
-              const agora        = Date.now();
-              const epochPayload = payload.epoch || 0;
-              if (epochPayload > 0) {
-                const idadeMs = Math.max(0, agora - (epochPayload * 1000));
-                if (idadeMs < TRANSMITTER_TIMEOUT) {
-                  lastDataMessageTime = agora - idadeMs;
-                  secondsWithoutData  = Math.floor(idadeMs / 1000);
-                  transmitterActive = true;
-                  window._transmitterAlertFired = false;
-                  document.getElementById('alertTransmitter').classList.remove('show');
-                  adicionarLog(`📦 Dado retido (${Math.floor(idadeMs/1000)}s atrás)`, 'warning');
-                } else {
-                  lastDataMessageTime = agora - TRANSMITTER_TIMEOUT + 30000;
-                  secondsWithoutData  = Math.floor(idadeMs / 1000);
-                  window._transmitterAlertFired = false;
-                  adicionarLog(`⚠️ Dado retido tem ${Math.floor(idadeMs/60000)} min — aguardando próximo ciclo`, 'warning');
-                }
-              } else {
-                if (lastDataMessageTime === null) {
-                  lastDataMessageTime = agora - (TRANSMITTER_TIMEOUT / 2);
-                  adicionarLog('📦 Dado retido sem epoch — verificando transmissor...', 'warning');
-                }
-              }
-            }
-
-          } else {
-            // ── DADO AO VIVO ──
-            receptorReportedOffline       = false;
-            dadoRetained                  = false;
-            lastDataMessageTime           = Date.now();
-            secondsWithoutData            = 0;
-            transmitterActive             = true;
-            transmitterOfflineSince       = null;
-            window._transmitterAlertFired = false;
-
-            let sensorOK     = payload.sensor_ok;
-            const distancia  = parseFloat(payload.distance);
-            const percentual = parseInt(payload.percentage);
-            if (sensorOK !== false) {
-              if (distancia < 0 || distancia === 0 || percentual < 0) sensorOK = false;
-              if (ultimoValorValido !== null && (percentual - ultimoValorValido.percentage) < -50) sensorOK = false;
-            }
-            if (sensorOK) {
-              ultimoValorValido           = { percentage: percentual, liters: parseInt(payload.liters), distance: distancia, level: parseInt(payload.level) };
-              leiturasConsecutivasErradas = 0;
-            } else {
-              leiturasConsecutivasErradas++;
-            }
-            document.getElementById('alertTransmitter').classList.remove('show');
-            payload.signal_quality = calcularQualidadeSinal(payload.lora_rssi || -100);
-            processarDados(payload, sensorOK, false);
-          }
-
-        } else if (topic === TOPICS.status) {
-          lastReceptorContactTime = Date.now();
-          ocultarLoading('Receptor online ✅');
-          processarStatus(payload);
-        }
-      } catch(e) { console.error('Erro ao processar mensagem:', e); }
-    });
-  }
-
-  // ╔══════════════════════════════════════════════════════╗
-  // ║            GERENCIAMENTO DE CÓDIGO                   ║
-  // ╚══════════════════════════════════════════════════════╝
-  const STORAGE_CODE_KEY = 'dispositivo_codigo';
-  function iniciarTela() {
-    try {
-      const salvo = localStorage.getItem(STORAGE_CODE_KEY);
-      if (salvo && carregarMqttCfg()) {
-        ativarDispositivo(salvo);
-      } else {
-        const c = JSON.parse(localStorage.getItem(STORAGE_MQTT_KEY) || 'null') || {};
-        if (salvo) document.getElementById('codigoInput').value = salvo;
-        if (c.host) document.getElementById('mqttHost').value = c.host;
-        if (c.username) document.getElementById('mqttUser').value = c.username;
       }
-    } catch(e) {}
-    document.getElementById('codigoInput').addEventListener('keydown', e => { if (e.key === 'Enter') confirmarCodigo(); });
-    document.getElementById('codigoInput').addEventListener('input',   e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-F0-9]/g, ''); });
+    } catch (erro) {
+      updateConnectionStatus(false);
+      if (deviceMac) {
+        atualizarStatusReceptor(false);
+        ocultarLoading('Serviço indisponível');
+      } else {
+        document.getElementById('acessoMsg').textContent = 'Serviço indisponível. Tentando novamente…';
+      }
+    }
+    setTimeout(consultarPainel, 5000);
   }
 
-  function confirmarCodigo() {
-    const input  = document.getElementById('codigoInput');
-    const codigo = input.value.trim().toUpperCase().replace(/[^A-F0-9]/g, '');
-    const erroEl = document.getElementById('codigoErro');
-    if (codigo.length !== 6) {
-      input.classList.add('erro');
-      erroEl.textContent = 'O código tem 6 caracteres (ex: A1B2C3)';
-      setTimeout(() => input.classList.remove('erro'), 600);
-      return;
-    }
-    const host = document.getElementById('mqttHost').value.trim().replace(/^[a-z]+:\/\//i, '').replace(/[:\/].*$/, '');
-    const user = document.getElementById('mqttUser').value.trim();
-    const pass = document.getElementById('mqttPass').value;
-    if (!host || !user || !pass) {
-      erroEl.textContent = 'Preencha host, usuário e senha do broker';
-      return;
-    }
-    erroEl.textContent = '';
-    Object.assign(MQTT_CONFIG, { host, username: user, password: pass });
-    if (document.getElementById('lembrarCodigo').checked) {
+  async function iniciarTela() {
+    try {
+      localStorage.removeItem('mqtt_cfg');
+      localStorage.removeItem('dispositivo_codigo');
+    } catch (erro) {}
+    const convite = new URLSearchParams(location.hash.slice(1)).get('convite');
+    if (convite) {
       try {
-        localStorage.setItem(STORAGE_CODE_KEY, codigo);
-        localStorage.setItem(STORAGE_MQTT_KEY, JSON.stringify({ host, username: user, password: pass }));
-      } catch(e) {}
+        const resposta = await fetch('/api/session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ invite: convite }),
+          signal: AbortSignal.timeout(8000)
+        });
+        if (!resposta.ok && resposta.status !== 403) throw new Error('Falha ao validar o convite');
+        history.replaceState(null, '', location.pathname);
+      } catch (erro) {
+        mostrarAcesso('Não foi possível ativar o acesso. Atualize a página para tentar novamente.');
+        return;
+      }
     }
-    ativarDispositivo(codigo);
+    consultarPainel();
   }
 
-  function ativarDispositivo(codigo) {
-    deviceMac = codigo;
-    TOPICS = {
-      dados:    'caixas/agua/' + codigo + '/dados',
-      status:   'caixas/agua/' + codigo + '/status',
-      comandos: 'caixas/agua/' + codigo + '/comandos'
-    };
-    document.getElementById('deviceBadgeText').textContent = codigo;
-    document.getElementById('codigoScreen').classList.remove('show');
-    document.getElementById('mainContainer').style.display = 'block';
-    connectMQTT();
-    carregarHistoricoSheets(codigo);
-    pedirPermissaoNotificacao();
-  }
-
-  function trocarDispositivo() {
-    document.getElementById('modalTrocarDevice').classList.add('show');
-  }
-  function confirmarTrocarDevice() {
-    document.getElementById('modalTrocarDevice').classList.remove('show');
-    try { localStorage.removeItem(STORAGE_CODE_KEY); localStorage.removeItem(STORAGE_MQTT_KEY); } catch(e) {}
-    location.reload();
-  }
-  function cancelarTrocarDevice() {
-    document.getElementById('modalTrocarDevice').classList.remove('show');
-  }
-
-  // ── MODAL NOTIFICAÇÕES ───────────────────────────────────────────────────
-  let NIVEL_CRITICO  = parseInt(localStorage.getItem('notif_critico')  || '20');
-  let NIVEL_ENCHENDO = parseInt(localStorage.getItem('notif_enchendo') || '80');
-  // Sincroniza permissao e registra SW se ja concedida
-  if (Notification && Notification.permission === 'granted') {
-    notifPermissao = true;
-    _registrarSW();
-  }
+  let NIVEL_CRITICO = parseInt(localStorage.getItem('notif_critico') || '20', 10);
+  let NIVEL_ENCHENDO = parseInt(localStorage.getItem('notif_enchendo') || '80', 10);
+  notifPermissao = 'Notification' in window && Notification.permission === 'granted';
 
   function abrirModalNotif() {
     const modal = document.getElementById('modalNotif');
@@ -2167,16 +1827,14 @@
 
   function toggleNotificacoes(ativo) {
     atualizarToggleVisual(ativo);
-    if (ativo) {
+    if (ativo && 'Notification' in window) {
       if (Notification.permission === 'granted') {
         notifPermissao = true;
-        _registrarSW(); // garante SW registrado mesmo se permissao ja existia
       } else if (Notification.permission !== 'denied') {
         Notification.requestPermission().then(p => {
           notifPermissao = (p === 'granted');
           document.getElementById('toggleNotif').checked = notifPermissao;
           atualizarToggleVisual(notifPermissao);
-          if (notifPermissao) _registrarSW();
           atualizarStatusNotif();
         });
       }
@@ -2210,8 +1868,8 @@
     const ativo = document.getElementById('toggleNotif').checked;
     NIVEL_CRITICO  = parseInt(document.getElementById('sliderCritico').value);
     NIVEL_ENCHENDO = parseInt(document.getElementById('sliderEnchimento').value);
-    notifAtiva     = ativo && Notification.permission === 'granted';
-    notifPermissao = Notification.permission === 'granted'; // permissao independe do toggle
+    notifAtiva = ativo && 'Notification' in window && Notification.permission === 'granted';
+    notifPermissao = 'Notification' in window && Notification.permission === 'granted';
     localStorage.setItem('notif_critico',  NIVEL_CRITICO);
     localStorage.setItem('notif_enchendo', NIVEL_ENCHENDO);
     localStorage.setItem('notif_ativa',    notifAtiva);
@@ -2219,26 +1877,10 @@
     _notifCriticaFired   = false;
     _notifEnchimentoFired = false;
     adicionarLog(`🔔 Notificações salvas — crítico: ${NIVEL_CRITICO}%, abastecida: ${NIVEL_ENCHENDO}%`);
-    // Atualiza limites no servidor para notificações com aba fechada
-    if (deviceMac) {
-      fetch(SERVER_URL + '/update-config', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ deviceId: deviceMac, nivelCritico: NIVEL_CRITICO, nivelEnchendo: NIVEL_ENCHENDO })
-      }).catch(() => {});
-    }
     fecharModalNotif();
   }
 
   function fecharModal() { fecharModalNotif(); }  // compat
-  function executarReboot()  {
-    fecharModal();
-    if (client && client.connected) {
-      client.publish(TOPICS.comandos, 'REBOOT');
-      adicionarLog('🔄 Comando REBOOT enviado');
-    }
-  }
-
   function showDetails(tipo) {
     let msg = '';
     switch(tipo) {
@@ -2253,23 +1895,6 @@
   // ╔══════════════════════════════════════════════════════╗
   // ║        WATCHDOG MQTT (reconexão silenciosa)          ║
   // ╚══════════════════════════════════════════════════════╝
-  const MQTT_WATCHDOG_INTERVAL = 180000;
-  let lastAnyMessageTime  = null;
-  let mqttWatchdogTimer   = null;
-
-  function iniciarMqttWatchdog() {
-    if (mqttWatchdogTimer) clearInterval(mqttWatchdogTimer);
-    mqttWatchdogTimer = setInterval(() => {
-      if (!client || document.hidden || !client.connected || !lastAnyMessageTime) return;
-      const semMensagem = Date.now() - lastAnyMessageTime;
-      if (semMensagem > MQTT_WATCHDOG_INTERVAL) {
-        adicionarLog('⚠️ Watchdog: sem mensagens por ' + Math.floor(semMensagem/60000) + 'min — reconectando...', 'warning');
-        try { client.end(true, () => setTimeout(() => connectMQTT(), 1000)); } catch(e) { connectMQTT(); }
-        lastAnyMessageTime = Date.now();
-      }
-    }, 30000);
-  }
-
   // ╔══════════════════════════════════════════════════════╗
   // ║    CORREÇÃO VISIBILIDADE — pausa timers em background║
   // ╚══════════════════════════════════════════════════════╝
@@ -2280,7 +1905,6 @@
       const hiddenFor = Date.now() - pageHiddenAt;
       if (lastDataMessageTime)     lastDataMessageTime     += hiddenFor;
       if (lastReceptorStatusTime)  lastReceptorStatusTime  += hiddenFor;
-      if (lastAnyMessageTime)      lastAnyMessageTime      += hiddenFor;
       if (lastReceptorContactTime) lastReceptorContactTime += hiddenFor;
       pageHiddenAt = null;
     }
@@ -2299,19 +1923,6 @@
 
   // ── BOOT ─────────────────────────────────────────────
   iniciarTela();
-  iniciarMqttWatchdog();
   </script>
-  <!-- Modal trocar dispositivo -->
-  <div id="modalTrocarDevice" class="modal">
-    <div class="modal-content" style="max-width:320px;">
-      <h3 style="color:var(--primary-dark);"><i class="fas fa-microchip"></i> Trocar dispositivo</h3>
-      <p>A página será recarregada e você poderá digitar um novo código.</p>
-      <div class="modal-buttons">
-        <button class="btn btn-cancel" onclick="cancelarTrocarDevice()">Cancelar</button>
-        <button class="btn btn-confirm" onclick="confirmarTrocarDevice()">Confirmar</button>
-      </div>
-    </div>
-  </div>
-
 </body>
 </html>
