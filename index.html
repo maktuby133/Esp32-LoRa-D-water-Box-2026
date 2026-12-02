@@ -1887,8 +1887,9 @@
   }
 
   function connectMQTT() {
-    const url = `wss://${MQTT_CONFIG.host}:8884/mqtt`;
-    adicionarLog('🔄 Conectando ao HiveMQ...');
+    const port = /\.emqxsl\.com$/i.test(MQTT_CONFIG.host) ? 8084 : MQTT_CONFIG.port;
+    const url = `wss://${MQTT_CONFIG.host}:${port}/mqtt`;
+    adicionarLog('🔄 Conectando ao broker MQTT...');
     document.getElementById('loadingSub').textContent = 'Conectando ao broker...';
     try {
       client = mqtt.connect(url, {
@@ -1933,7 +1934,7 @@
       document.getElementById('mqttDiagBanner').style.display = 'block';
       document.getElementById('mqttDiagMsg').textContent  = msg;
       document.getElementById('mqttDiagUser').textContent = MQTT_CONFIG.username;
-      document.getElementById('mqttDiagHost').textContent = MQTT_CONFIG.host + ':8884';
+      document.getElementById('mqttDiagHost').textContent = MQTT_CONFIG.host + ':' + port;
       ocultarLoading('Erro: ' + msg);
       if (lastDataMessageTime) zerarInterfaceOffline('receptor');
     });
