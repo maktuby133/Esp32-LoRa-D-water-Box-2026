@@ -601,20 +601,127 @@
   
     #compartilharAcesso { cursor: pointer; }
     #shareDialog {
-      width: min(390px, calc(100% - 28px)); padding: 18px;
-      border: 0; border-radius: 12px; box-shadow: 0 8px 32px #0004;
-      color: var(--primary-dark); text-align: center;
+      --share-ink: #102b43;
+      --share-muted: #486178;
+      --share-line: #dbe7ef;
+      box-sizing: border-box;
+      width: min(100% - 24px, 420px);
+      max-height: calc(100dvh - 24px);
+      margin: auto;
+      padding: 0;
+      border: 1px solid var(--share-line);
+      border-radius: 20px;
+      background: #fff;
+      color: var(--share-ink);
+      box-shadow: 0 24px 75px #09243c55;
+      overflow: auto;
     }
-    #shareDialog::backdrop { background: #0007; }
-    #shareDialog h2 { font-size: 1.1rem; margin: 0 0 8px; }
-    #shareDialog p { font-size: .875rem; margin: 8px 0; }
-    #shareQR { display: block; margin: 8px auto; max-width: 100%; height: auto; image-rendering: pixelated; }
-    #shareQR[hidden] { display: none; }
+    #shareDialog::backdrop { background: #0b2239a8; backdrop-filter: blur(5px); }
+    .share-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 20px 18px;
+      background: linear-gradient(120deg, #0d355b, #075b72);
+      color: #fff;
+    }
+    .share-header-icon {
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      flex: 0 0 42px;
+      border: 1px solid #ffffff4d;
+      border-radius: 12px;
+      background: #ffffff1f;
+      font-size: 1.18rem;
+    }
+    #shareTitle { margin: 0; font-size: 1.1rem; font-weight: 750; }
+    .share-device { display: block; margin-top: 3px; color: #e3f3fb; font-size: .83rem; }
+    .share-close {
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      margin-left: auto;
+      flex-shrink: 0;
+      border: 0;
+      border-radius: 10px;
+      background: #ffffff20;
+      color: #fff;
+      font-size: 1.4rem;
+      cursor: pointer;
+    }
+    .share-close:hover { background: #ffffff38; }
+    .share-body { padding: 18px; }
+    .share-qr-stage {
+      display: grid;
+      justify-items: center;
+      gap: 10px;
+      margin: 0 0 14px;
+      padding: 14px 12px;
+      border: 1px solid var(--share-line);
+      border-radius: 16px;
+      background: #f0f6fa;
+      text-align: center;
+    }
+    .share-qr-stage[hidden] { display: none; }
+    #shareQR {
+      display: block;
+      width: min(100%, 244px);
+      height: auto;
+      border: 1px solid #e1eaf0;
+      border-radius: 8px;
+      background: #fff;
+      image-rendering: pixelated;
+    }
+    .share-qr-stage figcaption, .share-note {
+      color: var(--share-muted);
+      font-size: .82rem;
+      line-height: 1.42;
+    }
+    #copyShareLink {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 14px;
+      border: 0;
+      border-radius: 10px;
+      background: #065c7c;
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #copyShareLink:hover { background: #034862; }
+    #copyShareLink:disabled { opacity: .55; cursor: default; }
+    #shareDialog :focus-visible { outline: 3px solid #1695bf; outline-offset: 3px; }
+    #shareLinkOptions { margin-top: 12px; color: var(--share-muted); font-size: .83rem; }
+    #shareLinkOptions summary { cursor: pointer; padding: 4px 0; }
     #shareLink {
-      display: block; width: 100%; padding: 8px; margin: 8px 0;
-      border: 1px solid #9cb5c8; border-radius: 6px; resize: vertical;
+      display: block;
+      box-sizing: border-box;
+      width: 100%;
+      padding: 8px;
+      margin-top: 6px;
+      border: 1px solid var(--share-line);
+      border-radius: 8px;
+      color: var(--share-ink);
+      font: inherit;
+      resize: vertical;
     }
-    #shareDialog .modal-buttons { flex-wrap: wrap; }
+    #shareStatus { margin: 8px 0 0; color: #06536d; font-size: .83rem; }
+    #shareStatus:empty { display: none; }
+    .share-note { margin: 10px 0 0; }
+    @media (max-width: 380px), (max-height: 580px) {
+      .share-header { padding: 14px; }
+      .share-body { padding: 12px; }
+      .share-qr-stage { padding: 9px; }
+      #shareQR { width: min(100%, 204px); }
+    }
   </style>
 </head>
 <body>
@@ -2156,16 +2263,21 @@
     const status = document.getElementById('shareStatus');
     const field = document.getElementById('shareLink');
     const canvas = document.getElementById('shareQR');
+    const stage = document.getElementById('shareQRStage');
+    const options = document.getElementById('shareLinkOptions');
+    document.getElementById('shareDevice').textContent = deviceMac ? 'Caixa ' + deviceMac : '';
     const link = montarLinkCompartilhado(deviceMac, MQTT_CONFIG, location.href);
     field.value = link;
-    canvas.hidden = !link;
+    stage.hidden = !link;
+    options.hidden = !link;
+    options.open = false;
     document.getElementById('copyShareLink').disabled = !link;
     status.textContent = link ? '' : 'Abra um QR ou link válido desta caixa para compartilhar.';
     if (link) {
       try {
         window.renderPortalQR(link, canvas);
       } catch (error) {
-        canvas.hidden = true;
+        stage.hidden = true;
         status.textContent = 'QR indisponível. Você ainda pode copiar o link.';
       }
     }
@@ -2180,6 +2292,7 @@
       await navigator.clipboard.writeText(field.value);
       status.textContent = 'Link copiado.';
     } catch (error) {
+      document.getElementById('shareLinkOptions').open = true;
       field.focus();
       field.select();
       status.textContent = 'Link selecionado. Use a opção Copiar do aparelho.';
@@ -2372,15 +2485,29 @@
   </div>
 
   <dialog id="shareDialog" aria-labelledby="shareTitle">
-    <h2 id="shareTitle">Compartilhar acesso</h2>
-    <p>Quem receber o QR ou o link poderá ver esta caixa.</p>
-    <canvas id="shareQR" role="img" aria-label="QR Code para abrir o painel"></canvas>
-    <textarea id="shareLink" aria-label="Link para compartilhar" rows="2" readonly spellcheck="false"></textarea>
-    <p id="shareStatus" role="status"></p>
-    <form method="dialog" class="modal-buttons">
-      <button type="button" class="btn btn-confirm" id="copyShareLink" onclick="copiarCompartilhamento()">Copiar link</button>
-      <button type="submit" class="btn btn-cancel">Fechar</button>
+    <form method="dialog" class="share-header">
+      <span class="share-header-icon" aria-hidden="true"><i class="fas fa-qrcode"></i></span>
+      <div>
+        <h2 id="shareTitle">Compartilhar acesso</h2>
+        <span class="share-device" id="shareDevice"></span>
+      </div>
+      <button type="submit" class="share-close" aria-label="Fechar janela">×</button>
     </form>
+    <div class="share-body">
+      <figure class="share-qr-stage" id="shareQRStage">
+        <canvas id="shareQR" role="img" aria-label="QR Code para abrir o painel"></canvas>
+        <figcaption>Aponte a câmera do celular para abrir o painel.</figcaption>
+      </figure>
+      <button type="button" id="copyShareLink" onclick="copiarCompartilhamento()">
+        <i class="fas fa-link" aria-hidden="true"></i> Copiar link de acesso
+      </button>
+      <p id="shareStatus" role="status"></p>
+      <details id="shareLinkOptions">
+        <summary>Ver link</summary>
+        <textarea id="shareLink" aria-label="Link para compartilhar" rows="2" readonly spellcheck="false"></textarea>
+      </details>
+      <p class="share-note">Quem receber o QR ou o link poderá ver esta caixa.</p>
+    </div>
   </dialog>
 
   <script>
