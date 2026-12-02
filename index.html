@@ -602,8 +602,7 @@
 </head>
 <body>
 
-  <!-- Loading Overlay — aparece no boot e some ao receber o primeiro dado retained -->
-  <div id="loadingOverlay">
+  <div id="loadingOverlay" class="hidden">
     <div class="loading-spinner"></div>
     <div class="loading-text">Conectando ao broker MQTT...</div>
     <div class="loading-sub" id="loadingSub">Aguardando dados retidos...</div>
@@ -1858,54 +1857,89 @@
     const url = `wss://${MQTT_CONFIG.host}:${port}/mqtt`;
     adicionarLog('🔄 Conectando ao broker MQTT...');
     document.getElementById('loadingSub').textContent = 'Conectando ao broker...';
-    try {
-      client = mqtt.connect(url, {
-        username:           MQTT_CONFIG.username,
-        password:           MQTT_CONFIG.password,
-        clientId:           MQTT_CONFIG.clientId,
-        protocol:           'wss',
-        clean:              true,
-        rejectUnauthorized: false,
-        reconnectPeriod:    3000,
-        connectTimeout:     8000,
-        keepalive:          30
-      });
-    } catch(e) {
-      adicionarLog('❌ Falha ao iniciar MQTT: ' + e.message);
+
+    let subscribed = false;
+    let subscriptionPending = false;
+    let startupTimer;
+    let mqttClient;
+    function mostrarFalha(msg) {
+      clearTimeout(startupTimer);
       updateConnectionStatus(false);
-      ocultarLoading('Erro de conexão');
+      document.getElementById('mqttDiagBanner').style.display = 'block';
+      document.getElementById('mqttDiagMsg').textContent = msg;
+      document.getElementById('mqttDiagHost').textContent = MQTT_CONFIG.host + ':' + port;
+      if (lastDataMessageTime) zerarInterfaceOffline('receptor');
+      ocultarLoading(msg);
+    }
+
+    try {
+      mqttClient = mqtt.connect(url, {
+        username: MQTT_CONFIG.username,
+        password: MQTT_CONFIG.password,
+        clientId: MQTT_CONFIG.clientId,
+        protocol: 'wss',
+        clean: true,
+        reconnectPeriod: 3000,
+        connectTimeout: 8000,
+        resubscribe: false,
+        keepalive: 30
+      });
+      client = mqttClient;
+    } catch (error) {
+      mostrarFalha('Falha ao iniciar MQTT: ' + error.message);
       return;
     }
 
-    client.on('connect', () => {
-      updateConnectionStatus(true);
-      adicionarLog('✅ Dashboard conectado');
-      document.getElementById('mqttDiagBanner').style.display = 'none';
-      document.getElementById('loadingSub').textContent = 'Recebendo dados retidos...';
-      iniciarVerificacaoTimeout();
-      client.subscribe([TOPICS.dados, TOPICS.status], err => {
-        if (!err) {
-          lastReceptorStatusTime = Date.now();
-          // Se em 3s não chegou nada retained, esconde o loading mesmo assim
-          setTimeout(() => ocultarLoading('Aguardando transmissor...'), 3000);
+    startupTimer = setTimeout(() => {
+      if (client !== mqttClient || subscribed) return;
+      mostrarFalha(subscriptionPending ?
+        'O EMQX não confirmou a assinatura dos tópicos. Confira as permissões da conta de leitura.' :
+        'Sem resposta do EMQX. Confira se este aparelho tem internet fora do Wi-Fi do receptor.');
+    }, 12000);
+
+    mqttClient.on('connect', () => {
+      if (client !== mqttClient) return;
+      subscriptionPending = true;
+      subscribed = false;
+      document.getElementById('loadingSub').textContent = 'Verificando acesso às leituras...';
+      mqttClient.subscribe([TOPICS.dados, TOPICS.status], (error, granted) => {
+        if (client !== mqttClient || !mqttClient.connected) return;
+        subscriptionPending = false;
+        if (error || !Array.isArray(granted) || granted.length !== 2 ||
+            granted.some(item => item.qos > 2)) {
+          mostrarFalha('O EMQX recusou a assinatura. Confira os tópicos permitidos para a conta de leitura.');
+          return;
         }
+        subscribed = true;
+        clearTimeout(startupTimer);
+        lastReceptorStatusTime = Date.now();
+        updateConnectionStatus(true);
+        adicionarLog('✅ Dashboard conectado');
+        document.getElementById('mqttDiagBanner').style.display = 'none';
+        iniciarVerificacaoTimeout();
+        ocultarLoading('Conectado. Aguardando leituras da caixa…');
       });
     });
 
-    client.on('reconnect',   ()  => adicionarLog('🔄 Reconectando ao broker...', 'warning'));
-    client.on('disconnect',  ()  => { updateConnectionStatus(false); if (lastDataMessageTime) zerarInterfaceOffline('receptor'); });
-    client.on('error', err => {
-      const msg = err.message || String(err);
-      adicionarLog('❌ Erro MQTT: ' + msg);
-      updateConnectionStatus(false);
-      document.getElementById('mqttDiagBanner').style.display = 'block';
-      document.getElementById('mqttDiagMsg').textContent  = msg;
-      document.getElementById('mqttDiagHost').textContent = MQTT_CONFIG.host + ':' + port;
-      ocultarLoading('Erro: ' + msg);
-      if (lastDataMessageTime) zerarInterfaceOffline('receptor');
+    mqttClient.on('reconnect', () => {
+      if (client === mqttClient) adicionarLog('🔄 Reconectando ao broker...', 'warning');
     });
 
-    client.on('message', (topic, message, packet) => {
+    function aoDesconectar() {
+      if (client !== mqttClient) return;
+      if (subscribed) mostrarFalha('Conexão MQTT interrompida. Reconectando…');
+      subscribed = false;
+      subscriptionPending = false;
+    }
+    mqttClient.on('disconnect', aoDesconectar);
+    mqttClient.on('close', aoDesconectar);
+    mqttClient.on('error', err => {
+      if (client !== mqttClient) return;
+      mostrarFalha('Erro MQTT: ' + (err.message || String(err)));
+    });
+
+    mqttClient.on('message', (topic, message, packet) => {
+      if (client !== mqttClient) return;
       try {
         lastAnyMessageTime = Date.now();
         const payload  = JSON.parse(message.toString());
@@ -2078,6 +2112,7 @@
     document.getElementById('deviceBadgeText').textContent = codigo;
     document.getElementById('codigoScreen').classList.remove('show');
     document.getElementById('mainContainer').style.display = 'block';
+    document.getElementById('loadingOverlay').classList.remove('hidden');
     connectMQTT();
     carregarHistoricoSheets(codigo);
     pedirPermissaoNotificacao();
@@ -2099,7 +2134,7 @@
   let NIVEL_CRITICO  = parseInt(localStorage.getItem('notif_critico')  || '20');
   let NIVEL_ENCHENDO = parseInt(localStorage.getItem('notif_enchendo') || '80');
   // Sincroniza permissao e registra SW se ja concedida
-  if (Notification && Notification.permission === 'granted') {
+  if ('Notification' in window && Notification.permission === 'granted') {
     notifPermissao = true;
     _registrarSW();
   }
