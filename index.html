@@ -878,6 +878,7 @@
             <button class="hist-period-btn" id="btn6h"  onclick="setPeriod(360)">6h</button>
             <button class="hist-period-btn" id="btn12h" aria-pressed="false" onclick="setPeriod(720)">12h</button>
             <button class="hist-period-btn" id="btn24h" aria-pressed="false" onclick="setPeriod(1440)">24h</button>
+            <button class="hist-period-btn" id="btn30d" aria-pressed="false" onclick="setPeriod(PERIODO_30_DIAS)">30 dias</button>
             <button class="hist-period-btn" id="btnAll" aria-pressed="false" onclick="setPeriod(0)">Tudo</button>
           </div>
         </div>
@@ -1311,7 +1312,7 @@
       lora_signal: { quality: currentData.quality, rssi: currentData.rssi }
     };
     historico.unshift(registro);
-    if (historico.length > 50) historico.pop();  // MQTT mantém 50; Sheets expande depois
+    limitarLeiturasAoVivo();
 
     atualizarInterface(isCached);
     atualizarHistorico(isCached);
@@ -1437,6 +1438,7 @@
   // ── Gráfico Histórico ────────────────────────────────────────────────────
   let histChart      = null;
   let periodoMinutos = 30;
+  const PERIODO_30_DIAS = 30 * 24 * 60;
 
   function abrirModalStats() {
     atualizarEstatisticas();
@@ -1654,7 +1656,7 @@
 
   function setPeriod(min) {
     periodoMinutos = min;
-    const buttons = {30:'btn30m', 60:'btn1h', 360:'btn6h', 720:'btn12h', 1440:'btn24h', 0:'btnAll'};
+    const buttons = {30:'btn30m', 60:'btn1h', 360:'btn6h', 720:'btn12h', 1440:'btn24h', [PERIODO_30_DIAS]:'btn30d', 0:'btnAll'};
     Object.entries(buttons).forEach(([periodo, id]) => {
       const button = document.getElementById(id);
       const ativo = Number(periodo) === min;
@@ -1684,9 +1686,16 @@
     return comparacoes > 0 ? total : null;
   }
 
+  function limitarLeiturasAoVivo() {
+    let restantes = 50;
+    historico = historico.filter(leitura => leitura.fromSheets || restantes-- > 0);
+  }
+
   function atualizarGrafico() {
     // ── separa normais e erros de sensor ──
-    let todosNoPeriodo = historico.slice();
+    let todosNoPeriodo = periodoMinutos === PERIODO_30_DIAS
+      ? historico.filter(leitura => leitura.fromSheets)
+      : historico.slice();
     if (periodoMinutos > 0) {
       const corte = Date.now() - periodoMinutos * 60 * 1000;
       todosNoPeriodo = todosNoPeriodo.filter(i => i.timestamp >= corte);
@@ -1700,6 +1709,7 @@
 
     // ── agregação por intervalo — evita gráfico poluído com muitos pontos ──
     const intervaloMs =
+      periodoMinutos === PERIODO_30_DIAS ? 2 * 60 * 60 * 1000 : // 30 dias → média a cada 2h
       periodoMinutos === 0   ? 10 * 60 * 1000 :   // Tudo  → média cada 10min
       periodoMinutos >= 1440 ? 15 * 60 * 1000 :   // 24h   → média cada 15min
       periodoMinutos >= 720  ? 10 * 60 * 1000 :   // 12h   → média cada 10min
