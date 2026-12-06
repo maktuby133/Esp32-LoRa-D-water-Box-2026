@@ -1018,8 +1018,6 @@
         </div>
 
         <label><input type="checkbox" id="ativarFalhaSensor"> Avisar se o sensor falhar</label>
-        <label for="codigoPush">Código de ativação da caixa</label>
-        <input id="codigoPush" type="password" autocomplete="off" maxlength="128" style="width:100%;padding:8px;">
       </div>
 
       <div class="modal-buttons" style="margin-top:16px;">
@@ -2285,7 +2283,6 @@
     document.getElementById('ativarNivelBaixo').checked = config.low !== null;
     document.getElementById('ativarNivelAlto').checked = config.high !== null;
     document.getElementById('ativarFalhaSensor').checked = config.sensor;
-    document.getElementById('codigoPush').value = config.code || '';
     document.getElementById('notifStatusMsg').textContent = config.ativo ?
       'Avisos cadastrados neste aparelho.' : '';
     document.getElementById('modalNotif').classList.add('show');
@@ -2347,7 +2344,6 @@
     const high = document.getElementById('ativarNivelAlto').checked ?
       Number(document.getElementById('sliderEnchimento').value) : null;
     const sensor = document.getElementById('ativarFalhaSensor').checked;
-    const code = document.getElementById('codigoPush').value.trim();
     if (ativo && low !== null && high !== null && low >= high) {
       status.textContent = 'O nível baixo precisa ser menor que o nível alto.';
       return;
@@ -2365,7 +2361,6 @@
           throw new Error('Abra o painel por HTTPS num navegador com suporte a Web Push.');
         }
         if (PUSH_WORKER_URL.includes('SEU-WORKER')) throw new Error('Configure o endereço do Worker no index.html.');
-        if (code.length < 24) throw new Error('Informe o código de ativação da sua caixa.');
         status.textContent = 'Aguardando permissão do navegador…';
         const permissao = Notification.permission === 'granted' ? 'granted' :
           await esperarPush(Notification.requestPermission(),
@@ -2398,16 +2393,16 @@
           registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key}),
           'O navegador demorou para ativar o push. Confira a conexão e tente novamente.');
         status.textContent = 'Salvando a inscrição da caixa…';
-        await chamarPush('/subscribe',{device,code,subscription:sub.toJSON(),config:{low,high,sensor}});
+        await chamarPush('/subscribe',{device,subscription:sub.toJSON(),config:{low,high,sensor}});
         if (endpoint && endpoint !== sub.endpoint) {
-          await chamarPush('/unsubscribe',{device,code,endpoint});
+          await chamarPush('/unsubscribe',{device,endpoint});
         }
         endpoint = sub.endpoint;
       } else if (anterior.ativo && endpoint) {
-        await chamarPush('/unsubscribe',{device,code:anterior.code,endpoint});
+        await chamarPush('/unsubscribe',{device,endpoint});
         endpoint = '';
       }
-      localStorage.setItem(notifStorageKey(),JSON.stringify({ativo,low,high,sensor,code,endpoint}));
+      localStorage.setItem(notifStorageKey(),JSON.stringify({ativo,low,high,sensor,endpoint}));
       status.textContent = ativo ? 'Avisos ativos neste aparelho.' : 'Avisos desativados neste aparelho.';
       window.alert(status.textContent);
       fecharModalNotif();
