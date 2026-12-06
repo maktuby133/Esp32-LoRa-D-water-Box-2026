@@ -977,7 +977,7 @@
     </div>
   </div>
 
-  <div id="modalNotif" class="modal">
+  <div id="modalNotif" class="modal" style="z-index:8100;">
     <div class="modal-content" style="max-width:340px; max-height:calc(100dvh - 24px); overflow-y:auto;">
       <h3><i class="fas fa-bell"></i> Configurar Notificações</h3>
       <p style="font-size:0.82rem;color:var(--gray);margin-bottom:14px;">Receba alertas no celular mesmo com o painel fechado.</p>
@@ -1020,13 +1020,14 @@
         <label><input type="checkbox" id="ativarFalhaSensor"> Avisar se o sensor falhar</label>
         <label for="codigoPush">Código de ativação da caixa</label>
         <input id="codigoPush" type="password" autocomplete="off" maxlength="128" style="width:100%;padding:8px;">
-        <div role="status" id="notifStatusMsg" style="font-size:0.75rem;text-align:center;color:var(--gray);"></div>
       </div>
 
       <div class="modal-buttons" style="margin-top:16px;">
-        <button class="btn btn-cancel" onclick="fecharModalNotif()">Fechar</button>
-        <button class="btn btn-confirm" id="salvarPush" onclick="salvarConfigNotif()">Salvar</button>
+        <button type="button" class="btn btn-cancel" onclick="fecharModalNotif()">Fechar</button>
+        <button type="button" class="btn btn-confirm" id="salvarPush">Salvar avisos</button>
       </div>
+      <div role="status" aria-live="polite" id="notifStatusMsg"
+        style="min-height:1.25em;margin-top:8px;font-size:0.85rem;text-align:center;color:var(--dark);"></div>
     </div>
   </div>
 
@@ -2414,9 +2415,21 @@
       status.textContent = error.message || 'Falha ao salvar os avisos.';
     } finally {
       botao.disabled = false;
-      botao.textContent = 'Salvar';
+      botao.textContent = 'Salvar avisos';
     }
   }
+
+  document.getElementById('salvarPush').addEventListener('click', async event => {
+    event.preventDefault();
+    const status = document.getElementById('notifStatusMsg');
+    status.textContent = 'Verificando configurações…';
+    try {
+      await salvarConfigNotif();
+    } catch (error) {
+      status.textContent = error.message || 'Não foi possível iniciar a gravação dos avisos.';
+      console.error('Falha ao clicar em Salvar avisos:', error);
+    }
+  });
 
   function fecharModal() { fecharModalNotif(); }  // compat
   function executarReboot()  {
