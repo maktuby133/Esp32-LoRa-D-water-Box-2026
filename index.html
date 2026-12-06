@@ -1023,6 +1023,7 @@
       <div class="modal-buttons" style="margin-top:16px;">
         <button type="button" class="btn btn-cancel" onclick="fecharModalNotif()">Fechar</button>
         <button type="button" class="btn btn-confirm" id="salvarPush">Salvar avisos</button>
+        <button type="button" class="btn btn-cancel" id="testarPush">Testar aviso</button>
       </div>
       <div role="status" aria-live="polite" id="notifStatusMsg"
         style="min-height:1.25em;margin-top:8px;font-size:0.85rem;text-align:center;color:var(--dark);"></div>
@@ -2423,6 +2424,27 @@
     } catch (error) {
       status.textContent = error.message || 'Não foi possível iniciar a gravação dos avisos.';
       console.error('Falha ao clicar em Salvar avisos:', error);
+    }
+  });
+
+  document.getElementById('testarPush').addEventListener('click', async event => {
+    const botao = event.currentTarget;
+    const status = document.getElementById('notifStatusMsg');
+    const config = lerConfigNotif();
+    if (!config.ativo || !config.endpoint) {
+      status.textContent = 'Ative e salve os avisos neste aparelho antes do teste.';
+      return;
+    }
+    botao.disabled = true;
+    status.textContent = 'Enviando notificação de teste…';
+    try {
+      const result = await chamarPush('/test',{device:deviceMac,endpoint:config.endpoint});
+      if (result.ok !== true) throw new Error('O Worker não confirmou o teste.');
+      status.textContent = 'O provedor aceitou o teste. Confira a central de notificações deste aparelho.';
+    } catch (error) {
+      status.textContent = error.message || 'Falha ao enviar a notificação de teste.';
+    } finally {
+      botao.disabled = false;
     }
   });
 
