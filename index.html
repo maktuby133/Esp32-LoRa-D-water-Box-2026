@@ -978,7 +978,7 @@
   </div>
 
   <div id="modalNotif" class="modal">
-    <div class="modal-content" style="max-width:340px;">
+    <div class="modal-content" style="max-width:340px; max-height:calc(100dvh - 24px); overflow-y:auto;">
       <h3><i class="fas fa-bell"></i> Configurar Notificações</h3>
       <p style="font-size:0.82rem;color:var(--gray);margin-bottom:14px;">Receba alertas no celular mesmo com o painel fechado.</p>
 
@@ -2299,14 +2299,41 @@
     document.getElementById('sliderThumb').style.transform = ativo ? 'translateX(18px)' : 'translateX(0)';
   }
 
+  async function esperarPush(operacao, mensagem, ms = 12000) {
+    let timer;
+    try {
+      return await Promise.race([
+        operacao,
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error(mensagem)), ms);
+        })
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function chamarPush(rota, dados) {
-    const options = dados ? {
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(dados)
-    } : {};
-    const response = await fetch(PUSH_WORKER_URL + rota, options);
-    const body = await response.json();
-    if (!response.ok) throw new Error(body.error || 'O serviço de notificações retornou um erro.');
-    return body;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    try {
+      const options = {signal:controller.signal};
+      if (dados) {
+        Object.assign(options,{
+          method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(dados)
+        });
+      }
+      const response = await fetch(PUSH_WORKER_URL + rota, options);
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error || 'O servidor de avisos retornou HTTP ' + response.status + '.');
+      return body;
+    } catch (error) {
+      if (controller.signal.aborted) throw new Error('O servidor de avisos demorou para responder. Tente de novo.');
+      if (error instanceof TypeError) throw new Error('Falha ao conectar ao servidor de avisos. Confira a internet e o domínio do painel no Cloudflare.');
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async function salvarConfigNotif() {
@@ -2326,6 +2353,7 @@
     }
     botao.disabled = true;
     status.textContent = 'Salvando…';
+    botao.textContent = 'Salvando…';
     try {
       let endpoint = anterior.endpoint || '';
       const device = deviceMac;
@@ -2337,19 +2365,38 @@
         }
         if (PUSH_WORKER_URL.includes('SEU-WORKER')) throw new Error('Configure o endereço do Worker no index.html.');
         if (code.length < 24) throw new Error('Informe o código de ativação da sua caixa.');
-        if (await Notification.requestPermission() !== 'granted') {
+        status.textContent = 'Aguardando permissão do navegador…';
+        const permissao = Notification.permission === 'granted' ? 'granted' :
+          await esperarPush(Notification.requestPermission(),
+            'O navegador ainda aguarda a permissão. Permita os avisos e tente de novo.', 30000);
+        if (permissao !== 'granted') {
           throw new Error('Permita as notificações nas configurações do navegador.');
         }
+        status.textContent = 'Conectando ao servidor de avisos…';
         const {publicKey} = await chamarPush('/key');
+        if (typeof publicKey !== 'string' || !publicKey) {
+          throw new Error('O servidor de avisos não devolveu a chave de ativação.');
+        }
         const key = Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')),c => c.charCodeAt(0));
-        await navigator.serviceWorker.register('./sw-caixa.js', {scope:'./'});
-        const registration = await navigator.serviceWorker.ready;
-        let sub = await registration.pushManager.getSubscription();
+        status.textContent = 'Preparando notificações neste aparelho…';
+        try {
+          await esperarPush(navigator.serviceWorker.register('./sw-caixa.js', {scope:'./'}),
+            'O navegador demorou para carregar sw-caixa.js.');
+        } catch (error) {
+          throw new Error('Não foi possível carregar sw-caixa.js. Confira se ele está publicado junto do index.html.');
+        }
+        const registration = await esperarPush(navigator.serviceWorker.ready,
+          'O serviço de notificações não ficou pronto. Recarregue o painel e tente novamente.');
+        let sub = await esperarPush(registration.pushManager.getSubscription(),
+          'O navegador demorou para consultar a inscrição.');
         if (sub && String(new Uint8Array(sub.options.applicationServerKey)) !== String(key)) {
-          await sub.unsubscribe();
+          await esperarPush(sub.unsubscribe(), 'O navegador demorou para atualizar a inscrição anterior.');
           sub = null;
         }
-        sub ??= await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+        sub ??= await esperarPush(
+          registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key}),
+          'O navegador demorou para ativar o push. Confira a conexão e tente novamente.');
+        status.textContent = 'Salvando a inscrição da caixa…';
         await chamarPush('/subscribe',{device,code,subscription:sub.toJSON(),config:{low,high,sensor}});
         if (endpoint && endpoint !== sub.endpoint) {
           await chamarPush('/unsubscribe',{device,code,endpoint});
@@ -2361,10 +2408,13 @@
       }
       localStorage.setItem(notifStorageKey(),JSON.stringify({ativo,low,high,sensor,code,endpoint}));
       status.textContent = ativo ? 'Avisos ativos neste aparelho.' : 'Avisos desativados neste aparelho.';
+      window.alert(status.textContent);
+      fecharModalNotif();
     } catch (error) {
       status.textContent = error.message || 'Falha ao salvar os avisos.';
     } finally {
       botao.disabled = false;
+      botao.textContent = 'Salvar';
     }
   }
 
