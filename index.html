@@ -1075,7 +1075,7 @@
   let sensorErrorActive      = false;
   let leiturasConsecutivasErradas = 0;
   let ultimoValorValido      = null;
-  let pageHiddenAt           = null;
+  let prazoRetornoPagina     = 0;
   let dadoRetained           = false;
   let transmitterOfflineSince = null;
   let receptorReportedOffline = false;
@@ -1123,7 +1123,7 @@
     if (!aguardandoPrimeiroPacote) return;
     clearTimeout(esperaInicialTimer);
     const agora = Date.now();
-    const fimEspera = aberturaPainelEm + VALIDADE_LEITURA_SALVA_MS;
+    const fimEspera = Math.max(aberturaPainelEm + VALIDADE_LEITURA_SALVA_MS, prazoRetornoPagina);
     const validadeCache = ultimaLeituraExibidaEm + VALIDADE_LEITURA_SALVA_MS;
 
     if (agora >= fimEspera) {
@@ -1142,6 +1142,7 @@
     }
 
     if (dadoRetained && agora >= validadeCache) {
+      dadoRetained = false;
       zerarInterfaceOffline('transmitter');
     }
     const proximaVerificacao = dadoRetained ? Math.min(fimEspera, validadeCache) : fimEspera;
@@ -1265,8 +1266,8 @@
     if (!receptorOnline && !aguardandoPrimeiroPacote) atualizarStatusReceptor(false);
 
     timeoutCheckInterval = setInterval(() => {
-      if (document.hidden) return;
       const agora = Date.now();
+      if (document.hidden || agora < prazoRetornoPagina) return;
       const semReceptor = lastReceptorContactTime ? Math.floor((agora - lastReceptorContactTime)/1000) : 'null';
       const semDados    = lastDataMessageTime     ? Math.floor((agora - lastDataMessageTime)/1000)     : 'null';
       console.log('[TIMEOUT]', new Date().toLocaleTimeString(), 'receptorOnline:', receptorOnline, 'semReceptor:', semReceptor+'s', 'transmitterActive:', transmitterActive, 'semDados:', semDados+'s');
@@ -2480,7 +2481,7 @@
     mqttWatchdogTimer = setInterval(() => {
       if (!client || document.hidden || !client.connected || !lastAnyMessageTime) return;
       const semMensagem = Date.now() - lastAnyMessageTime;
-      if (semMensagem > MQTT_WATCHDOG_INTERVAL) {
+      if (Date.now() >= prazoRetornoPagina && semMensagem > MQTT_WATCHDOG_INTERVAL) {
         adicionarLog('⚠️ Watchdog: sem mensagens por ' + Math.floor(semMensagem/60000) + 'min — reconectando...', 'warning');
         try { client.end(true, () => setTimeout(() => connectMQTT(), 1000)); } catch(e) { connectMQTT(); }
         lastAnyMessageTime = Date.now();
@@ -2492,16 +2493,10 @@
   // ║    CORREÇÃO VISIBILIDADE — pausa timers em background║
   // ╚══════════════════════════════════════════════════════╝
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      pageHiddenAt = Date.now();
-    } else if (pageHiddenAt !== null) {
-      const hiddenFor = Date.now() - pageHiddenAt;
-      if (lastDataMessageTime)     lastDataMessageTime     += hiddenFor;
-      if (lastReceptorStatusTime)  lastReceptorStatusTime  += hiddenFor;
-      if (lastAnyMessageTime)      lastAnyMessageTime      += hiddenFor;
-      if (lastReceptorContactTime) lastReceptorContactTime += hiddenFor;
-      pageHiddenAt = null;
-    }
+    if (document.hidden) return;
+    // Aguarda um ciclo de transmissão com folga, preservando os horários reais.
+    prazoRetornoPagina = Date.now() + (SLEEP_SECONDS + 15) * 1000;
+    if (aberturaPainelEm) atualizarEsperaInicial();
   });
 
   // ── BOOT ─────────────────────────────────────────────
