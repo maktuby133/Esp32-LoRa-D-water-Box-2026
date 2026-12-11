@@ -11,60 +11,65 @@
   
   <script>
     (() => {
-      let solicitacao;
-      const linkComQr = new URLSearchParams(location.hash.slice(1)).has('caixa');
-      let acessoPorQr = false;
-      let avisoMostrado = false;
-      const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+      let promptDeInstalacao;
+      let instalacaoConfirmada = false;
+      const chave = 'caixa_pwa_instalada_v1';
+      const modoApp = matchMedia('(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)');
+      const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
         (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-      function mostrarInstalacao() {
+      try { instalacaoConfirmada = localStorage.getItem(chave) === 'sim'; } catch {}
+
+      function atualizarBotao() {
+        const botao = document.getElementById('instalarCaixaCabecalho');
+        if (!botao) return;
+        botao.hidden = !window.isSecureContext || instalacaoConfirmada ||
+          modoApp.matches || navigator.standalone === true;
+      }
+
+      function iniciarBotao() {
+        const botao = document.getElementById('instalarCaixaCabecalho');
         const dialogo = document.getElementById('modalInstalarCaixa');
-        if (!dialogo || !acessoPorQr || avisoMostrado || document.hidden ||
-            typeof dialogo.showModal !== 'function' ||
-            matchMedia('(display-mode: standalone)').matches || navigator.standalone ||
-            (!solicitacao && !ios)) return;
-
-        avisoMostrado = true;
-        const botao = document.getElementById('instalarCaixa');
-        const instrucoes = document.getElementById('instalarCaixaIos');
-        botao.hidden = !solicitacao;
-        instrucoes.hidden = !!solicitacao;
-        dialogo.showModal();
-
+        const ajuda = document.getElementById('instalarCaixaAjuda');
+        function mostrarAjuda() {
+          ajuda.textContent = ios
+            ? 'No Safari, toque em Compartilhar → Adicionar à Tela de Início. Ative Abrir como App da Web, se aparecer, e toque em Adicionar.'
+            : 'Abra o menu do navegador e procure Instalar app ou Adicionar à tela inicial.';
+          if (!dialogo.open) dialogo.showModal();
+        }
         botao.onclick = async () => {
-          const evento = solicitacao;
-          if (!evento) return;
-          solicitacao = null;
-          dialogo.close();
+          const evento = promptDeInstalacao;
+          if (!evento) {
+            mostrarAjuda();
+            return;
+          }
+          promptDeInstalacao = null;
           try {
             await evento.prompt();
-          } catch (erro) {
-            botao.hidden = true;
-            document.getElementById('instalarCaixaAlternativa').hidden = false;
-            dialogo.showModal();
+          } catch {
+            mostrarAjuda();
           }
         };
+        atualizarBotao();
       }
 
       window.addEventListener('beforeinstallprompt', evento => {
-        if (!linkComQr) return;
         evento.preventDefault();
-        solicitacao = evento;
-        mostrarInstalacao();
-      });
-      window.addEventListener('acesso-caixa-por-qr', () => {
-        acessoPorQr = true;
-        mostrarInstalacao();
+        promptDeInstalacao = evento;
+        instalacaoConfirmada = false;
+        try { localStorage.removeItem(chave); } catch {}
+        atualizarBotao();
       });
       window.addEventListener('appinstalled', () => {
-        solicitacao = null;
-        avisoMostrado = true;
+        promptDeInstalacao = null;
+        instalacaoConfirmada = true;
+        try { localStorage.setItem(chave, 'sim'); } catch {}
         const dialogo = document.getElementById('modalInstalarCaixa');
         if (dialogo?.open) dialogo.close();
+        atualizarBotao();
       });
-      document.addEventListener('DOMContentLoaded', mostrarInstalacao);
-      document.addEventListener('visibilitychange', mostrarInstalacao);
+      document.addEventListener('DOMContentLoaded', iniciarBotao, {once:true});
+      modoApp.addEventListener?.('change', atualizarBotao);
     })();
   </script>
   <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
@@ -881,7 +886,7 @@
     .stats-range-scale { display:flex; justify-content:space-between; color:#526d7a; font-size:.67rem; margin-top:3px; }
     .stats-dialog-footer { position:sticky; bottom:0; justify-content:flex-end; border-top:1px solid #e2edf2; }
     .stats-dialog-footer button { min-height:39px; }
-    #modalInstalarCaixa [hidden] { display:none; }
+    #instalarCaixaCabecalho[hidden] { display:none !important; }
     .stats-dialog :focus-visible { outline:3px solid #119abb; outline-offset:2px; }
     @media(max-width:390px) {
       .stats-dialog-header, .stats-dialog-footer, .stats-dialog-body { padding-left:12px; padding-right:12px; }
@@ -1402,6 +1407,9 @@
     <header class="header">
       <div class="marca-painel"><img class="logo-nexora" src="https://ik.imagekit.io/jc61mftbsg/logo-nexora.png" width="1774" height="887" alt="Nexora Telemetry" decoding="async"><h1>Caixa d’água</h1></div>
       <div class="cabecalho-acoes">
+        <button type="button" id="instalarCaixaCabecalho" aria-label="Instalar app" title="Instalar app" aria-controls="modalInstalarCaixa" hidden>
+          <i class="fas fa-download" aria-hidden="true"></i> <span class="acao-texto">Instalar app</span>
+        </button>
         <button type="button" class="device-badge" id="compartilharAcesso" aria-label="Compartilhar" onclick="abrirCompartilhamento()">
           <i class="fas fa-qrcode" aria-hidden="true"></i> <span class="acao-texto">Compartilhar</span>
         </button>
@@ -1835,6 +1843,20 @@
     document.getElementById('alertSemLeitura').classList.remove('show');
   }
 
+  function mostrarOrigemSemLeitura() {
+    const mensagem = document.getElementById('mensagemSemLeitura');
+    if (!client?.connected) {
+      mensagem.textContent = 'PAINEL SEM CONEXÃO COM O EMQX';
+    } else if (receptorOnline) {
+      mensagem.textContent = 'RECEPTOR ONLINE · TRANSMISSOR SEM SINAL';
+    } else if (lastReceptorContactTime || Date.now() - aberturaPainelEm >= RECEPTOR_TIMEOUT) {
+      mensagem.textContent = 'RECEPTOR SEM COMUNICAÇÃO';
+    } else {
+      mensagem.textContent = 'AGUARDANDO SINAL DO RECEPTOR';
+    }
+    document.getElementById('alertSemLeitura').classList.add('show');
+  }
+
   function atualizarEsperaInicial() {
     if (!aguardandoPrimeiroPacote) return;
     clearTimeout(esperaInicialTimer);
@@ -1846,8 +1868,7 @@
     if (agora >= fimEspera) {
       zerarInterfaceOffline(receptorOnline ? 'transmitter' : 'receptor');
       document.getElementById('alertReceptorNeverSeen').style.display = 'none';
-      document.getElementById('mensagemSemLeitura').textContent = 'OFFLINE / SEM DADOS';
-      document.getElementById('alertSemLeitura').classList.add('show');
+      mostrarOrigemSemLeitura();
       if (!receptorOnline) {
         const status = document.getElementById('receptorStatus');
         status.textContent = 'Sem comunicação';
@@ -1981,6 +2002,7 @@
       if (document.hidden || leituraNoPrazo(agora)) return;
       const semReceptor = lastReceptorContactTime ? Math.floor((agora - lastReceptorContactTime)/1000) : 'null';
       const semDados    = lastDataMessageTime     ? Math.floor((agora - lastDataMessageTime)/1000)     : 'null';
+      if (document.getElementById('alertSemLeitura').classList.contains('show')) mostrarOrigemSemLeitura();
       console.log('[TIMEOUT]', new Date().toLocaleTimeString(), 'receptorOnline:', receptorOnline, 'semReceptor:', semReceptor+'s', 'transmitterActive:', transmitterActive, 'semDados:', semDados+'s');
 
       // ── Receptor ──
@@ -2018,8 +2040,7 @@
           adicionarLog('⚠️ Perda de sinal do transmissor', 'alert');
           document.getElementById('alertTransmitter').classList.add('show');
           zerarInterfaceOffline(receptorOnline ? 'transmitter' : 'receptor');
-          document.getElementById('mensagemSemLeitura').textContent = 'OFFLINE / SEM DADOS';
-          document.getElementById('alertSemLeitura').classList.add('show');
+          mostrarOrigemSemLeitura();
         }
         if (transmitterOfflineSince && !transmitterActive) {
           secondsWithoutData = Math.floor((agora - transmitterOfflineSince) / 1000);
@@ -2035,6 +2056,7 @@
           adicionarLog('⚠️ Transmissor não responde desde a abertura do painel', 'alert');
           document.getElementById('alertTransmitter').classList.add('show');
           document.getElementById('signalText').textContent = 'OFF';
+          mostrarOrigemSemLeitura();
         }
       }
     };
@@ -2991,6 +3013,9 @@
           ocultarLoading('Receptor online ✅');
           processarStatus(payload);
           atualizarEsperaInicial();
+          if (!leituraNoPrazo() && document.getElementById('alertSemLeitura').classList.contains('show')) {
+            mostrarOrigemSemLeitura();
+          }
         }
       } catch(e) { console.error('Erro ao processar mensagem:', e); }
     });
@@ -3030,7 +3055,6 @@
     if (acessoValido(acesso)) {
       Object.assign(MQTT_CONFIG, acesso);
       ativarDispositivo(acesso.codigo);
-      if (params.has('caixa')) window.dispatchEvent(new Event('acesso-caixa-por-qr'));
     }
   }
 
@@ -3370,12 +3394,10 @@
     </header>
     <div class="stats-dialog-body">
       <p id="instalarCaixaTexto">Adicione o painel à tela inicial para consultar o nível da caixa com um toque.</p>
-      <p id="instalarCaixaIos" hidden>No Safari, toque em <strong>Compartilhar</strong>, depois em <strong>Adicionar à Tela de Início</strong>. Ative <strong>Abrir como App da Web</strong> e toque em <strong>Adicionar</strong>.</p>
-      <p id="instalarCaixaAlternativa" hidden>Abra o menu do navegador e escolha <strong>Instalar app</strong> ou <strong>Adicionar à tela inicial</strong>.</p>
+      <p id="instalarCaixaAjuda"></p>
     </div>
     <form method="dialog" class="stats-dialog-footer">
-      <button type="submit" class="btn btn-cancel">Agora não</button>
-      <button type="button" class="btn" id="instalarCaixa" style="background:#0f526c;color:#fff" hidden>Instalar app</button>
+      <button type="submit" class="btn btn-cancel">Fechar</button>
     </form>
   </dialog>
   <dialog id="shareDialog" aria-labelledby="shareTitle">
