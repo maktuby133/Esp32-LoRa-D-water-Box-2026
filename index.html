@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
   <title>Nexora Telemetry | Caixa d’água</title>
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icone-caixa-192.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="./icone-caixa-180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./nexora-caixa-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./nexora-caixa-180.png">
   <meta name="theme-color" content="#092c4c">
   
   <script>
@@ -1385,8 +1385,33 @@
     #histChartCard .hist-footer { order:2; margin-top:3px; }
   }
 </style>
+<style>
+#nexoraAbertura {
+  position:fixed;inset:0;z-index:12000;pointer-events:none;
+  display:grid;place-items:center;background:#073449;transition:opacity .22s ease;
+}
+#nexoraAbertura img { width:min(170px,48vw);height:auto;display:block;border-radius:20px; }
+#nexoraAbertura.saindo { opacity:0; }
+@media(prefers-reduced-motion:reduce){#nexoraAbertura{transition:none}}
+#mainContainer .marca-painel .logo-nexora { width:44px;height:44px;flex:none; }
+@media(max-width:720px){#mainContainer .marca-painel .logo-nexora{width:32px;height:32px}}
+</style>
 </head>
 <body>
+<div id="nexoraAbertura" aria-hidden="true"><img src="./nexora-caixa-512.png" width="512" height="512" alt="" fetchpriority="high"></div>
+<script>
+(() => {
+  const abertura = document.getElementById('nexoraAbertura');
+  function fechar() {
+    if (abertura.classList.contains('saindo')) return;
+    abertura.classList.add('saindo');
+    setTimeout(() => abertura.remove(), 240);
+  }
+  document.addEventListener('DOMContentLoaded', fechar, {once:true});
+  setTimeout(fechar, 1200);
+})();
+</script>
+
 
   <div id="loadingOverlay" class="hidden">
     <div class="loading-spinner"></div>
@@ -1405,7 +1430,7 @@
 
   <div class="container" id="mainContainer" style="display:none">
     <header class="header">
-      <div class="marca-painel"><img class="logo-nexora" src="https://ik.imagekit.io/jc61mftbsg/logo-nexora.png" width="1774" height="887" alt="Nexora Telemetry" decoding="async"><h1>Caixa d’água</h1></div>
+      <div class="marca-painel"><img class="logo-nexora" src="./nexora-caixa-192.png" width="192" height="192" alt="Nexora Telemetry" decoding="async"><h1>Caixa d’água</h1></div>
       <div class="cabecalho-acoes">
         <button type="button" id="instalarCaixaCabecalho" aria-label="Instalar app" title="Instalar app" aria-controls="modalInstalarCaixa" hidden>
           <i class="fas fa-download" aria-hidden="true"></i> <span class="acao-texto">Instalar app</span>
