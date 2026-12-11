@@ -744,6 +744,58 @@
       .share-qr-stage { padding: 9px; }
       #shareQR { width: min(100%, 204px); }
     }
+    /* Painel da caixa */
+    body { background:#edf4f7; color:#122d3c; }
+    #mainContainer { width:min(100%, 1280px); padding:clamp(12px, 2.5vw, 28px); margin:auto; }
+    #mainContainer .card, .diagnostico { border:1px solid #dce8ee; background:#fff; border-radius:20px; box-shadow:0 5px 20px #173c5010; }
+    #mainContainer .header { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:16px 20px; border-radius:20px; background:#12394d; color:white; text-align:left; }
+    #mainContainer .header::before { display:none; }
+    #mainContainer .header h1 { color:white; margin:0; font-size:clamp(1.05rem, 2vw, 1.4rem); }
+    .cabecalho-acoes { display:flex; flex-wrap:wrap; gap:7px; }
+    #mainContainer .cabecalho-acoes button { min-height:38px; margin:0; justify-content:center; border:1px solid #ffffff36; border-radius:10px; background:#ffffff16; color:#fff; font-size:.76rem; padding:6px 11px; cursor:pointer; }
+    #mainContainer .cabecalho-acoes button:hover { background:#ffffff2b; }
+    #mainContainer :focus-visible { outline:3px solid #0098c0; outline-offset:3px; }
+    #mainContainer .alert-banner { margin-top:10px; }
+    .main-content { grid-template-columns:minmax(275px, .8fr) minmax(0, 1.2fr); gap:14px; margin:14px 0; }
+    #caixaVisao, #histChartCard { padding:clamp(14px, 2vw, 23px); }
+    #mainContainer .card-header { font-size:1rem; color:#12394d; }
+    .caixa-leitura { display:grid; grid-template-columns:minmax(0, 1fr) minmax(112px, .8fr); gap:12px; align-items:center; min-height:206px; padding:12px 0; }
+    .caixa-legenda { color:#496573; font-size:.78rem; font-weight:600; }
+    #nivelDestaque { display:block; color:#0f526c; font-size:clamp(2.65rem, 5vw, 4.15rem); line-height:1.04; letter-spacing:-.05em; font-weight:800; font-variant-numeric:tabular-nums; }
+    .caixa-volume { display:block; margin-top:6px; color:#244557; font-size:1.18rem; font-weight:700; overflow-wrap:anywhere; background:none; border:0; padding:0; text-align:left; cursor:pointer; }
+    .caixa-atualizacao { display:block; margin-top:11px; color:#496573; font-size:.74rem; }
+    .caixa-leitura .tank-wrapper { width:100%; height:170px; margin:0; transform:none; background:none; }
+    .caixa-leitura .tank { inset:12px 31px 12px 2px; transform:none; width:auto; border:2px solid #c1d9e4; border-radius:18px 18px 15px 15px; background:linear-gradient(90deg,#e8f3f7,#f5fafc); box-shadow:inset 0 0 10px #15536b1a; }
+    .caixa-leitura .water { min-height:0; font-size:0; }
+    .caixa-leitura .water.critical, .caixa-leitura .water.low, .caixa-leitura .water.medium { --wave:#38bdf8; background:linear-gradient(to top,#0878a4,#38bdf8); }
+    .caixa-leitura .tank-marks { position:absolute; inset:12px 0 12px auto; width:31px; height:auto; margin:0; transform:none; }
+    .caixa-leitura .tank-mark { font-size:.62rem; color:#496573; white-space:nowrap; right:0; }
+    .caixa-leitura .tank-mark::before { content:none; }
+    #caixaVisao[data-estado="baixo"] #nivelDestaque { color:#9b510e; }
+    #caixaVisao[data-estado="offline"] #nivelDestaque, #caixaVisao[data-estado="falha"] #nivelDestaque { color:#65727a; }
+    .caixa-metricas { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-bottom:9px; }
+    .caixa-metricas .info-card { padding:7px 5px; min-width:0; background:#f1f7fa; border:1px solid #e0edf1; box-shadow:none; }
+    .caixa-estado { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+    .caixa-estado .status-item, .diagnostico .status-item { padding:8px; background:#f0f6f8; border:1px solid #e0edf1; }
+    .diagnostico { margin:0 0 12px; padding:12px 16px; }
+    .diagnostico summary { color:#163f54; font-weight:750; cursor:pointer; padding:3px 0; }
+    .diagnostico .status-panel { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:10px 0 0; }
+    .diagnostico #mqttStatus { align-self:center; justify-self:center; margin:0; }
+    .hist-period-btn { min-height:34px; border-radius:9px; padding-inline:10px; }
+    .hist-metrica-movel { display:none; }
+    #histMetricaMovel { width:100%; min-height:40px; padding:6px 10px; border:1px solid #b8d1de; border-radius:9px; background:#f4f9fb; color:#163f54; font:inherit; }
+    #histChartWrapper { flex-basis:210px; min-height:210px; }
+    @media(max-width:720px) {
+      #mainContainer .header { align-items:flex-start; flex-direction:column; padding:14px; }
+      .main-content { grid-template-columns:minmax(0,1fr); min-height:0; }
+      .diagnostico .status-panel { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .hist-seletor-desktop { display:none; }
+      .hist-metrica-movel { display:grid; gap:4px; color:#496573; font-size:.78rem; }
+      #bottomGrid { grid-template-columns:minmax(0,1fr) !important; }
+    }
+    @media(prefers-reduced-motion:reduce) {
+      .caixa-leitura .water, .caixa-leitura .water::before, .caixa-leitura .water::after { transition:none; animation:none; }
+    }
   </style>
 </head>
 <body>
@@ -764,23 +816,21 @@
   </div>
 
   <div class="container" id="mainContainer" style="display:none">
-    <div class="header">
-      <h1><i class="fas fa-water"></i> Monitor de Caixa d'Água</h1>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px;">
-        <span class="device-badge" id="deviceBadge" onclick="trocarDispositivo()" title="Clique para trocar">
-          <i class="fas fa-microchip"></i> <span id="deviceBadgeText">--</span>
-        </span>
-        <button type="button" class="device-badge" id="compartilharAcesso"
-                onclick="abrirCompartilhamento()"><i class="fas fa-qrcode" aria-hidden="true"></i> Compartilhar acesso</button>
-        <div class="mqtt-badge connecting" id="mqttStatus">
-          <i class="fas fa-broadcast-tower"></i> <span>Conectando...</span>
-        </div>
-        <!-- Badge de dado em cache -->
-        <span id="cacheBadge"><i class="fas fa-clock" aria-hidden="true"></i> <span id="cacheLabel">Última leitura salva</span></span>
-        <!-- Botão de estatísticas -->
-        <span id="lastUpdateBig" onclick="abrirModalStats()" title="Ver estatísticas do dia" style="cursor:pointer;"><i class="fas fa-chart-bar"></i> <span id="lastUpdateBigText">Estatísticas</span></span>
+    <header class="header">
+      <h1><i class="fas fa-water" aria-hidden="true"></i> Caixa d’água</h1>
+      <div class="cabecalho-acoes">
+        <button type="button" class="device-badge" id="deviceBadge" onclick="trocarDispositivo()" title="Trocar dispositivo">
+          <i class="fas fa-microchip" aria-hidden="true"></i> <span id="deviceBadgeText">--</span>
+        </button>
+        <button type="button" class="device-badge" id="compartilharAcesso" onclick="abrirCompartilhamento()">
+          <i class="fas fa-qrcode" aria-hidden="true"></i> Compartilhar
+        </button>
+        <button type="button" id="lastUpdateBig" onclick="abrirModalStats()" title="Ver estatísticas do dia">
+          <i class="fas fa-chart-bar" aria-hidden="true"></i> <span id="lastUpdateBigText">Estatísticas</span>
+        </button>
       </div>
-    </div>
+      <span id="cacheBadge"><span id="cacheLabel">Última leitura salva</span></span>
+    </header>
 
     <div id="mqttDiagBanner" style="display:none; background:#fff3cd; border:2px solid #ffc107; border-radius:8px; padding:10px 14px; margin-bottom:8px; font-size:0.82rem; color:#856404;">
       <strong>⚠️ Erro MQTT:</strong> <span id="mqttDiagMsg">—</span><br>
@@ -808,30 +858,41 @@
       <span id="alertNivelCriticoTxt">Nível crítico!</span>
     </div>
 
-    <div class="status-panel">
-      <div class="status-item" id="receptorStatusItem">
-        <span class="status-label">Receptor WiFi</span>
-        <span class="status-value" id="receptorStatus">Aguardando...</span>
-      </div>
-      <div class="status-item">
-        <span class="status-label">Sinal LoRa</span>
-        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
-          <div class="signal-bar" id="signalBar" style="justify-content:flex-end;">
-            <div class="signal-bar-item"></div><div class="signal-bar-item"></div>
-            <div class="signal-bar-item"></div><div class="signal-bar-item"></div>
-            <div class="signal-bar-item"></div>
+    <div class="main-content">
+      <section class="card" id="caixaVisao" aria-labelledby="caixaTitulo">
+        <h2 class="card-header" id="caixaTitulo">Nível da caixa</h2>
+        <div class="caixa-leitura">
+          <div>
+            <strong id="nivelDestaque">—</strong>
+            <button type="button" id="volumeCard" class="caixa-volume" onclick="showDetails('volume')" aria-label="Detalhes do volume">
+              <span id="volumeDestaque">— L</span><span id="currentVolume" hidden>--</span>
+            </button>
+            <span class="caixa-atualizacao">Última leitura <strong id="lastUpdate">--:--:--</strong></span>
           </div>
-          <span style="font-size:0.62rem;color:var(--gray);font-weight:700;" id="signalText">OFF</span>
+          <div class="tank-wrapper" aria-hidden="true">
+            <div class="tank"><div class="water" id="waterLevel" style="height:0%;"></div></div>
+            <div class="tank-marks">
+              <div class="tank-mark top">100%</div>
+              <div class="tank-mark mid">50%</div>
+              <div class="tank-mark bottom">0%</div>
+            </div>
+          </div>
         </div>
-      </div>
-      <div class="status-item">
-        <span class="status-label">Último Dado</span>
-        <span class="status-value" id="lastUpdate">--:--:--</span>
-      </div>
-      <div class="status-item">
-        <span class="status-label">WiFi RSSI</span>
-        <span class="status-value" id="wifiRssi">-- dBm</span>
-      </div>
+        <div class="caixa-metricas">
+          <div class="info-card">
+            <div class="info-card-label">Capacidade</div>
+            <div class="info-card-value" id="totalCapacity">--</div>
+          </div>
+          <button type="button" class="info-card" id="distanceCard" onclick="showDetails('distance')">
+            <span class="info-card-label">Distância</span>
+            <span class="info-card-value"><span id="currentDistance">--</span> <span class="info-card-unit">cm</span></span>
+          </button>
+          <button type="button" class="info-card" id="levelCard" onclick="showDetails('level')">
+            <span class="info-card-label">Coluna</span>
+            <span class="info-card-value"><span id="currentLevel">--</span> <span class="info-card-unit">cm</span></span>
+          </button>
+        </div>
+        <div class="caixa-estado">
       <div class="status-item" id="sensorStatusItem">
         <span class="status-label"><i class="fas fa-microchip"></i> Sensor</span>
         <span class="status-value" id="sensorStatus">Aguardando...</span>
@@ -845,51 +906,12 @@
           <span class="bat-label" id="batPercLabel">--%</span>
         </div>
       </div>
-    </div>
-
-    <div class="main-content">
-      <div class="card">
-        <div class="card-header" style="margin-bottom:4px;text-align:center;justify-content:center;">
-          Status da Caixa d'Água
         </div>
-        <div class="tank-wrapper">
-          <img class="tank-image"
-               src="https://ik.imagekit.io/o7q7lmyva/caixa_d_agua_1000_litros.png?updatedAt=1769916384477"
-               alt="Caixa d'água">
-          <div class="tank">
-            <div class="water" id="waterLevel" style="height:0%;">--</div>
-          </div>
-          <div class="tank-marks">
-            <div class="tank-mark top">100%</div>
-            <div class="tank-mark mid">50%</div>
-            <div class="tank-mark bottom">0%</div>
-          </div>
-        </div>
-        <div style="flex-shrink:0; padding-top:8px; border-top:1px solid #e9ecef; margin-top:auto;">
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-            <div class="info-card" style="cursor:default;">
-              <div class="info-card-label">Capacidade</div>
-              <div class="info-card-value"><span id="totalCapacity">--</span></div>
-            </div>
-            <div class="info-card" id="volumeCard" onclick="showDetails('volume')">
-              <div class="info-card-label">Volume</div>
-              <div class="info-card-value"><span id="currentVolume">--</span><span class="info-card-unit"> L</span></div>
-            </div>
-            <div class="info-card" id="distanceCard" onclick="showDetails('distance')">
-              <div class="info-card-label">Distância</div>
-              <div class="info-card-value"><span id="currentDistance">--</span><span class="info-card-unit"> cm</span></div>
-            </div>
-            <div class="info-card" id="levelCard" onclick="showDetails('level')">
-              <div class="info-card-label">Nível</div>
-              <div class="info-card-value"><span id="currentLevel">--</span><span class="info-card-unit"> cm</span></div>
-            </div>
-          </div>
-        </div>
-      </div>
+      </section>
 
       <section class="card" id="histChartCard" aria-labelledby="histTitle">
         <h2 class="card-header" id="histTitle"><i class="fas fa-chart-area" aria-hidden="true"></i> Histórico de leituras</h2>
-        <div class="hist-controls" role="group" aria-label="Métrica do gráfico">
+        <div class="hist-controls hist-seletor-desktop" role="group" aria-label="Métrica do gráfico">
           <button type="button" class="hist-period-btn active" data-metrica-historico="nivel" aria-pressed="true" onclick="selecionarMetricaHistorico('nivel')">Nível</button>
           <button type="button" class="hist-period-btn" data-metrica-historico="volume" aria-pressed="false" onclick="selecionarMetricaHistorico('volume')">Volume</button>
           <button type="button" class="hist-period-btn" data-metrica-historico="variacao" aria-pressed="false" onclick="selecionarMetricaHistorico('variacao')">Variação</button>
@@ -897,6 +919,17 @@
           <button type="button" class="hist-period-btn" data-metrica-historico="sensor" aria-pressed="false" onclick="selecionarMetricaHistorico('sensor')">Sensor</button>
           <button type="button" class="hist-period-btn" data-metrica-historico="consumo" aria-pressed="false" onclick="selecionarMetricaHistorico('consumo')">Consumo por dia</button>
         </div>
+        <label class="hist-metrica-movel" for="histMetricaMovel">
+          Métrica
+          <select id="histMetricaMovel" onchange="selecionarMetricaHistorico(this.value)">
+            <option value="nivel">Nível</option>
+            <option value="volume">Volume</option>
+            <option value="variacao">Variação</option>
+            <option value="lora">Sinal LoRa</option>
+            <option value="sensor">Sensor</option>
+            <option value="consumo">Consumo por dia</option>
+          </select>
+        </label>
         <div id="historicoMetricas">
           <div class="hist-controls hist-periods" role="group" aria-label="Período do histórico">
               <button class="hist-period-btn active" id="btn30m" aria-pressed="true" onclick="setPeriod(30)">30m</button>
@@ -939,10 +972,38 @@
           </div>
           <div id="consumoChartEmpty" class="hist-note"></div>
           <p id="consumoCobertura" class="hist-note"></p>
-          <p class="hist-note">Azul: dia encerrado com ao menos 75% de cobertura. Âmbar: dia parcial. Lacunas acima de 3 h ficam sem estimativa.</p>
+          <p class="hist-note">Azul: dia encerrado com ao menos 75% de cobertura. Âmbar: dia parcial. Traço cinza: sem estimativa. Lacunas acima de 3 h ficam sem estimativa.</p>
         </div>
       </section>
     </div>
+
+    <details class="diagnostico">
+      <summary>Diagnóstico da comunicação</summary>
+      <div class="status-panel">
+      <div class="status-item" id="receptorStatusItem">
+        <span class="status-label">Receptor WiFi</span>
+        <span class="status-value" id="receptorStatus">Aguardando...</span>
+      </div>
+      <div class="status-item">
+        <span class="status-label">Sinal LoRa</span>
+        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+          <div class="signal-bar" id="signalBar" style="justify-content:flex-end;">
+            <div class="signal-bar-item"></div><div class="signal-bar-item"></div>
+            <div class="signal-bar-item"></div><div class="signal-bar-item"></div>
+            <div class="signal-bar-item"></div>
+          </div>
+          <span style="font-size:0.62rem;color:var(--gray);font-weight:700;" id="signalText">OFF</span>
+        </div>
+      </div>
+      <div class="status-item">
+        <span class="status-label">WiFi RSSI</span>
+        <span class="status-value" id="wifiRssi">-- dBm</span>
+      </div>
+        <div class="mqtt-badge connecting" id="mqttStatus">
+          <i class="fas fa-broadcast-tower" aria-hidden="true"></i> <span>Conectando...</span>
+        </div>
+      </div>
+    </details>
 
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;flex-shrink:0;margin-bottom:10px;" id="bottomGrid">
       <div class="card" style="overflow:hidden;">
@@ -1242,6 +1303,9 @@
 
   function zerarInterfaceOffline(motivo) {
     if (leituraNoPrazo()) return;
+    document.getElementById('caixaVisao').dataset.estado = 'offline';
+    document.getElementById('nivelDestaque').textContent = '—';
+    document.getElementById('volumeDestaque').textContent = '— L';
     dadoRetained = false;
     document.getElementById('cacheBadge').classList.remove('show');
     const water = document.getElementById('waterLevel');
@@ -1460,6 +1524,10 @@
 
   function atualizarInterface(isCached) {
     const pct   = currentData.percentage;
+    document.getElementById('caixaVisao').dataset.estado = currentData.erro ? 'falha' : pct <= 25 ? 'baixo' : 'normal';
+    document.getElementById('nivelDestaque').textContent = currentData.erro ? '—' : pct + '%';
+    document.getElementById('volumeDestaque').textContent = currentData.erro
+      ? '— L' : currentData.liters.toLocaleString('pt-BR') + ' L';
     const water = document.getElementById('waterLevel');
 
     if (currentData.erro) {
@@ -1582,7 +1650,10 @@
   function abrirGraficosHistorico() {
     fecharModalStats();
     document.getElementById('histTitle').scrollIntoView({ block: 'start' });
-    document.querySelector('[data-metrica-historico][aria-pressed="true"]').focus({ preventScroll: true });
+    const seletor = document.getElementById('histMetricaMovel');
+    const controle = seletor.getClientRects().length
+      ? seletor : document.querySelector('[data-metrica-historico][aria-pressed="true"]');
+    controle.focus({ preventScroll: true });
   }
 
   function atualizarEstatisticas() {
@@ -1694,6 +1765,7 @@
 
   function selecionarMetricaHistorico(metrica) {
     metricaHistorico = metrica;
+    document.getElementById('histMetricaMovel').value = metrica;
     document.querySelectorAll('[data-metrica-historico]').forEach(botao => {
       const ativo = botao.dataset.metricaHistorico === metrica;
       botao.classList.toggle('active', ativo);
@@ -1808,6 +1880,20 @@
     if (!graficoConsumo) {
       graficoConsumo = new Chart(document.getElementById('consumoChart'), {
         type: 'bar',
+        plugins: [{
+          id: 'marcadoresConsumoDiario',
+          afterDatasetsDraw(chart) {
+            const { ctx, chartArea, scales } = chart;
+            ctx.save();
+            chart.data.datasets[0].data.forEach((valor, indice) => {
+              if (valor !== null && valor !== 0) return;
+              const x = scales.x.getPixelForValue(indice);
+              ctx.fillStyle = valor === null ? '#7b8b94' : chart.data.datasets[0].backgroundColor[indice];
+              ctx.fillRect(x - (valor === null ? 4 : 2), chartArea.bottom - 4, valor === null ? 8 : 4, 3);
+            });
+            ctx.restore();
+          }
+        }],
         data: { labels: [], datasets: [{ label: 'Consumo estimado', data: [], borderRadius: 4, maxBarThickness: 38 }] },
         options: {
           responsive: true,
@@ -1975,7 +2061,7 @@
       badge.innerHTML = '<i class="fas fa-check-circle"></i> <span>MQTT Online</span>';
       badge.className = 'mqtt-badge';
     } else {
-      badge.innerHTML = '<i class="fas fa-times-circle"></i> <span>Offline</span>';
+      badge.innerHTML = '<i class="fas fa-times-circle"></i> <span>MQTT Offline</span>';
       badge.className = 'mqtt-badge disconnected';
     }
   }
