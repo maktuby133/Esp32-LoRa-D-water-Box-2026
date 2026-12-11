@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
   <title>Nexora Telemetry | Caixa d’água</title>
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" type="image/png" sizes="192x192" href="./nexora-caixa-192.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="./nexora-caixa-180.png">
+  <link rel="manifest" href="./manifest.webmanifest?v=2">
+  <link rel="icon" type="image/png" sizes="192x192" href="./nexora-caixa-v2-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./nexora-caixa-v2-180.png">
   <meta name="theme-color" content="#092c4c">
   
   <script>
@@ -1398,7 +1398,7 @@
 </style>
 </head>
 <body>
-<div id="nexoraAbertura" aria-hidden="true"><img src="./nexora-caixa-512.png" width="512" height="512" alt="" fetchpriority="high"></div>
+<div id="nexoraAbertura" aria-hidden="true"><img src="./nexora-caixa-v2-512.png" width="512" height="512" alt="" fetchpriority="high"></div>
 <script>
 (() => {
   const abertura = document.getElementById('nexoraAbertura');
@@ -1430,7 +1430,7 @@
 
   <div class="container" id="mainContainer" style="display:none">
     <header class="header">
-      <div class="marca-painel"><img class="logo-nexora" src="./nexora-caixa-192.png" width="192" height="192" alt="Nexora Telemetry" decoding="async"><h1>Caixa d’água</h1></div>
+      <div class="marca-painel"><img class="logo-nexora" src="./nexora-caixa-v2-192.png" width="192" height="192" alt="Nexora Telemetry" decoding="async"><h1>Caixa d’água</h1></div>
       <div class="cabecalho-acoes">
         <button type="button" id="instalarCaixaCabecalho" aria-label="Instalar app" title="Instalar app" aria-controls="modalInstalarCaixa" hidden>
           <i class="fas fa-download" aria-hidden="true"></i> <span class="acao-texto">Instalar app</span>
@@ -1451,14 +1451,6 @@
     <div id="mqttDiagBanner" style="display:none; background:#fff3cd; border:2px solid #ffc107; border-radius:8px; padding:10px 14px; margin-bottom:8px; font-size:0.82rem; color:#856404;">
       <strong>⚠️ Erro MQTT:</strong> <span id="mqttDiagMsg">—</span><br>
       <small>Broker: <code id="mqttDiagHost">—</code></small>
-      <details id="mqttCorrigirAcesso" style="margin-top:8px" hidden>
-        <summary>Atualizar acesso de leitura</summary>
-        <form id="mqttAcessoForm" autocomplete="off" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
-          <label>Usuário <input name="user" type="text" required maxlength="128" autocomplete="off"></label>
-          <label>Senha <input name="pass" type="password" required maxlength="256" autocomplete="off"></label>
-          <button type="submit">Conectar</button>
-        </form>
-      </details>
     </div>
 
     <div id="alertSemLeitura" class="alert-banner alert-receptor" role="status">
@@ -1789,7 +1781,7 @@
   // ║   entrada e ficam só no navegador do usuário.        ║
   // ╚══════════════════════════════════════════════════════╝
   const MQTT_CONFIG = {
-    host: '', port: 8884, path: '/mqtt', username: '', password: '',
+    host: '', port: 8884, username: '', password: '',
     clientId: 'dash-lora-' + Math.random().toString(36).substr(2, 8)
   };
 
@@ -1879,8 +1871,7 @@
   function mostrarOrigemSemLeitura() {
     const mensagem = document.getElementById('mensagemSemLeitura');
     if (!client?.connected) {
-      mensagem.textContent = /\.emqxsl\.com$/i.test(MQTT_CONFIG.host) ?
-        'PAINEL SEM CONEXÃO COM O EMQX' : 'PAINEL SEM CONEXÃO COM O SERVIDOR MQTT';
+      mensagem.textContent = 'PAINEL SEM CONEXÃO COM O EMQX';
     } else if (receptorOnline) {
       mensagem.textContent = 'RECEPTOR ONLINE · TRANSMISSOR SEM SINAL';
     } else if (lastReceptorContactTime || Date.now() - aberturaPainelEm >= RECEPTOR_TIMEOUT) {
@@ -2877,36 +2868,9 @@
       });
   }
 
-  const mqttAcessoForm = document.getElementById('mqttAcessoForm');
-  const mqttCorrigirAcesso = document.getElementById('mqttCorrigirAcesso');
-  mqttAcessoForm.addEventListener('submit', event => {
-    event.preventDefault();
-    const usuario = mqttAcessoForm.elements.namedItem('user');
-    const senha = mqttAcessoForm.elements.namedItem('pass');
-    const acesso = {
-      codigo: deviceMac,
-      host: MQTT_CONFIG.host,
-      port: MQTT_CONFIG.port,
-      path: MQTT_CONFIG.path,
-      username: usuario.value.trim(),
-      password: senha.value
-    };
-    if (!acessoValido(acesso)) return;
-    senha.value = '';
-    const conexaoAnterior = client;
-    client = null;
-    if (conexaoAnterior) conexaoAnterior.end(true);
-    Object.assign(MQTT_CONFIG, acesso);
-    mqttCorrigirAcesso.hidden = true;
-    document.getElementById('mqttDiagMsg').textContent = 'Verificando acesso de leitura…';
-    connectMQTT(acesso);
-  });
-
-  function connectMQTT(acessoPendente) {
-    const { host, port, path } = MQTT_CONFIG;
-    const url = `wss://${host}:${port}${path}`;
-    const usaEmqx = /\.emqxsl\.com$/i.test(host);
-    const nomeBroker = usaEmqx ? 'O EMQX' : 'O servidor MQTT';
+  function connectMQTT() {
+    const port = /\.emqxsl\.com$/i.test(MQTT_CONFIG.host) ? 8084 : MQTT_CONFIG.port;
+    const url = `wss://${MQTT_CONFIG.host}:${port}/mqtt`;
     adicionarLog('🔄 Conectando ao broker MQTT...');
     document.getElementById('loadingSub').textContent = 'Conectando ao broker...';
 
@@ -2914,14 +2878,12 @@
     let subscriptionPending = false;
     let startupTimer;
     let mqttClient;
-    function mostrarFalha(msg, corrigirAcesso = false) {
+    function mostrarFalha(msg) {
       clearTimeout(startupTimer);
       updateConnectionStatus(false);
       document.getElementById('mqttDiagBanner').style.display = 'block';
       document.getElementById('mqttDiagMsg').textContent = msg;
-      document.getElementById('mqttDiagHost').textContent = host + ':' + port + path;
-      mqttCorrigirAcesso.hidden = !corrigirAcesso;
-      if (corrigirAcesso) mqttAcessoForm.elements.namedItem('user').value = MQTT_CONFIG.username;
+      document.getElementById('mqttDiagHost').textContent = MQTT_CONFIG.host + ':' + port;
       if (lastDataMessageTime) zerarInterfaceOffline('receptor');
       ocultarLoading(msg);
     }
@@ -2947,9 +2909,8 @@
     startupTimer = setTimeout(() => {
       if (client !== mqttClient || subscribed) return;
       mostrarFalha(subscriptionPending ?
-        nomeBroker + ' não confirmou a assinatura dos tópicos. Confira as permissões da conta de leitura.' :
-        usaEmqx ? 'Sem resposta do EMQX. Confira a conexão com a internet.' :
-          'Sem resposta do servidor MQTT. Se for local, confira a rede e o certificado deste aparelho.');
+        'O EMQX não confirmou a assinatura dos tópicos. Confira as permissões da conta de leitura.' :
+        'Sem resposta do EMQX. Confira se este aparelho tem internet fora do Wi-Fi do receptor.');
     }, 12000);
 
     mqttClient.on('connect', () => {
@@ -2962,14 +2923,10 @@
         subscriptionPending = false;
         if (error || !Array.isArray(granted) || granted.length !== 2 ||
             granted.some(item => item.qos > 2)) {
-          mostrarFalha(nomeBroker + ' recusou a assinatura. Confira os tópicos permitidos para a conta de leitura.');
+          mostrarFalha('O EMQX recusou a assinatura. Confira os tópicos permitidos para a conta de leitura.');
           return;
         }
         subscribed = true;
-        if (acessoPendente) {
-          try { localStorage.setItem(STORAGE_ACCESS_KEY, JSON.stringify(acessoPendente)); } catch (erro) {}
-          acessoPendente = null;
-        }
         clearTimeout(startupTimer);
         lastReceptorStatusTime = Date.now();
         updateConnectionStatus(true);
@@ -2993,12 +2950,7 @@
     mqttClient.on('close', aoDesconectar);
     mqttClient.on('error', err => {
       if (client !== mqttClient) return;
-      const mensagem = err.message || String(err);
-      const recusouAcesso = [4, 5, 134, 135].includes(err.code) ||
-        /not authori[sz]ed|bad user ?name or password/i.test(mensagem);
-      mostrarFalha(recusouAcesso ?
-        nomeBroker + ' recusou o login de leitura. Informe o usuário e a senha que funcionaram no console.' :
-        mensagem, recusouAcesso);
+      mostrarFalha('Erro MQTT: ' + (err.message || String(err)));
     });
 
     mqttClient.on('message', (topic, message, packet) => {
@@ -3099,21 +3051,9 @@
   // ╚══════════════════════════════════════════════════════╝
   const STORAGE_ACCESS_KEY = 'caixa_acesso_qr_v1';
 
-  function padronizarAcesso(config) {
-    if (!config) return null;
-    const padrao = /\.emqxsl\.com$/i.test(config.host || '') ? 8084 : 8884;
-    return {
-      ...config,
-      port: config.port == null ? padrao : Number(config.port),
-      path: config.path == null ? '/mqtt' : config.path
-    };
-  }
-
   function acessoValido(config) {
     return !!config && /^[0-9A-F]{6}$/.test(config.codigo || '') &&
       /^[a-z0-9][a-z0-9.-]{0,252}$/i.test(config.host || '') &&
-      Number.isInteger(config.port) && config.port >= 1 && config.port <= 65535 &&
-      typeof config.path === 'string' && /^\/[a-z0-9/_.-]{0,63}$/i.test(config.path) &&
       typeof config.username === 'string' && config.username.length > 0 &&
       typeof config.password === 'string' && config.password.length > 0;
   }
@@ -3122,14 +3062,12 @@
     const params = new URLSearchParams(location.hash.slice(1));
     let acesso;
     if (params.has('caixa')) {
-      acesso = padronizarAcesso({
+      acesso = {
         codigo: params.get('caixa'),
         host: params.get('host'),
-        port: params.get('port'),
-        path: params.get('path'),
         username: params.get('user'),
         password: params.get('pass')
-      });
+      };
       history.replaceState(null, '', location.pathname + location.search);
       if (!acessoValido(acesso)) {
         document.getElementById('codigoErro').textContent = 'Link inválido. Gere outro QR no portal do receptor.';
@@ -3137,7 +3075,7 @@
       }
       try { localStorage.setItem(STORAGE_ACCESS_KEY, JSON.stringify(acesso)); } catch(e) {}
     } else {
-      try { acesso = padronizarAcesso(JSON.parse(localStorage.getItem(STORAGE_ACCESS_KEY) || 'null')); } catch(e) {}
+      try { acesso = JSON.parse(localStorage.getItem(STORAGE_ACCESS_KEY) || 'null'); } catch(e) {}
     }
     if (acessoValido(acesso)) {
       Object.assign(MQTT_CONFIG, acesso);
@@ -3177,15 +3115,13 @@
   }
 
   function montarLinkCompartilhado(codigo, config, endereco) {
-    const acesso = padronizarAcesso({ ...config, codigo });
+    const acesso = { codigo, host: config.host, username: config.username, password: config.password };
     if (!acessoValido(acesso)) return '';
     const link = new URL(endereco);
     link.search = '';
     link.hash = new URLSearchParams({
       caixa: acesso.codigo,
       host: acesso.host,
-      port: String(acesso.port),
-      path: acesso.path,
       user: acesso.username,
       pass: acesso.password
     }).toString();
@@ -3259,14 +3195,9 @@
     document.getElementById('ativarNivelBaixo').checked = config.low !== null;
     document.getElementById('ativarNivelAlto').checked = config.high !== null;
     document.getElementById('ativarFalhaSensor').checked = config.sensor;
-    const permissao = window.Notification?.permission;
-    document.getElementById('notifStatusMsg').textContent = permissao === 'denied'
-      ? 'Notificações bloqueadas neste aparelho. Libere a permissão do site nos ajustes do navegador.'
-      : config.ativo ? 'Avisos cadastrados neste aparelho. Use “Testar aviso” para verificar a entrega.'
-      : permissao === 'granted' ? 'Permissão já concedida. Ative e toque em “Salvar avisos”.'
-      : 'Ative e toque em “Salvar avisos” para pedir a permissão do navegador.';
+    document.getElementById('notifStatusMsg').textContent = config.ativo ?
+      'Avisos cadastrados neste aparelho.' : '';
     document.getElementById('modalNotif').showModal();
-    if (suportaPushCaixa() && permissao !== 'denied') prepararPushCaixa().catch(() => {});
   }
 
   function fecharModalNotif() { document.getElementById('modalNotif').close(); }
@@ -3315,40 +3246,6 @@
     }
   }
 
-  function suportaPushCaixa() {
-    return window.isSecureContext && 'serviceWorker' in navigator &&
-      'PushManager' in window && 'Notification' in window;
-  }
-
-  let preparoPushCaixa;
-  function prepararPushCaixa() {
-    if (!preparoPushCaixa) {
-      const worker = (async () => {
-        try {
-          await esperarPush(navigator.serviceWorker.register('./sw-caixa.js', {scope:'./',updateViaCache:'none'}),
-            'O navegador demorou para carregar sw-caixa.js.');
-        } catch (error) {
-          throw new Error('Não foi possível carregar sw-caixa.js. Confira se ele está publicado junto do index.html.');
-        }
-        return esperarPush(navigator.serviceWorker.ready,
-          'O serviço de notificações não ficou pronto. Recarregue o painel e tente novamente.');
-      })();
-      preparoPushCaixa = Promise.all([worker, chamarPush('/key')])
-        .then(([registration,{publicKey}]) => {
-          if (typeof publicKey !== 'string' || !publicKey) {
-            throw new Error('O servidor de avisos não devolveu a chave de ativação.');
-          }
-          const key = Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')),c => c.charCodeAt(0));
-          return {registration,key};
-        })
-        .catch(error => {
-          preparoPushCaixa = null;
-          throw error;
-        });
-    }
-    return preparoPushCaixa;
-  }
-
   async function salvarConfigNotif() {
     const botao = document.getElementById('salvarPush');
     const status = document.getElementById('notifStatusMsg');
@@ -3371,25 +3268,33 @@
       const device = deviceMac;
       if (!device) throw new Error('Abra o painel da sua caixa primeiro.');
       if (ativo) {
-        if (!suportaPushCaixa()) {
-          throw new Error('Abra o painel por HTTPS num navegador com suporte a Web Push. No iPhone, abra pelo ícone instalado.');
+        if (!window.isSecureContext || !('serviceWorker' in navigator) ||
+            !('PushManager' in window) || !('Notification' in window)) {
+          throw new Error('Abra o painel por HTTPS num navegador com suporte a Web Push.');
         }
         if (PUSH_WORKER_URL.includes('SEU-WORKER')) throw new Error('Configure o endereço do Worker no index.html.');
-        if (Notification.permission === 'denied') {
-          throw new Error('Notificações bloqueadas. Libere a permissão do site nos ajustes do navegador.');
-        }
-        if (Notification.permission === 'default') {
-          status.textContent = 'Aguardando permissão do navegador…';
-          const permissao = await esperarPush(Notification.requestPermission(),
+        status.textContent = 'Aguardando permissão do navegador…';
+        const permissao = Notification.permission === 'granted' ? 'granted' :
+          await esperarPush(Notification.requestPermission(),
             'O navegador ainda aguarda a permissão. Permita os avisos e tente de novo.', 30000);
-          if (permissao !== 'granted') {
-            throw new Error(permissao === 'denied'
-              ? 'Notificações bloqueadas. Libere a permissão do site nos ajustes do navegador.'
-              : 'Pedido de permissão fechado. Toque em “Salvar avisos” para tentar de novo.');
-          }
+        if (permissao !== 'granted') {
+          throw new Error('Permita as notificações nas configurações do navegador.');
         }
-        status.textContent = 'Preparando a inscrição dos avisos…';
-        const {registration,key} = await prepararPushCaixa();
+        status.textContent = 'Conectando ao servidor de avisos…';
+        const {publicKey} = await chamarPush('/key');
+        if (typeof publicKey !== 'string' || !publicKey) {
+          throw new Error('O servidor de avisos não devolveu a chave de ativação.');
+        }
+        const key = Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')),c => c.charCodeAt(0));
+        status.textContent = 'Preparando notificações neste aparelho…';
+        try {
+          await esperarPush(navigator.serviceWorker.register('./sw-caixa.js', {scope:'./'}),
+            'O navegador demorou para carregar sw-caixa.js.');
+        } catch (error) {
+          throw new Error('Não foi possível carregar sw-caixa.js. Confira se ele está publicado junto do index.html.');
+        }
+        const registration = await esperarPush(navigator.serviceWorker.ready,
+          'O serviço de notificações não ficou pronto. Recarregue o painel e tente novamente.');
         let sub = await esperarPush(registration.pushManager.getSubscription(),
           'O navegador demorou para consultar a inscrição.');
         if (sub && String(new Uint8Array(sub.options.applicationServerKey)) !== String(key)) {
