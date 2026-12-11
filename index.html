@@ -1140,7 +1140,7 @@
 <style id="nexora-grafico-mobile">
   @media(max-width:720px) {
     #mainContainer #histChartCard {
-      --altura-historico:clamp(320px, 48dvh, 420px);
+      --altura-historico:clamp(176px, 29dvh, 232px);
       padding-inline:12px;
     }
     #histChartCard #histChartWrapper,
@@ -1165,6 +1165,38 @@
 <style id="nexora-graficos-pc">
   .hist-painel-graficos { display:contents; }
   .hist-composicao { display:none; }
+  .hist-composicao figcaption { grid-column:1/-1; font-weight:750; color:#12394d; font-size:.85rem; }
+  .hist-anel {
+    display:grid;
+    place-items:center;
+    width:100%;
+    aspect-ratio:1;
+    border-radius:50%;
+    background:conic-gradient(var(--fatias-historico,#dce9ef 0% 100%));
+  }
+  .hist-anel-centro {
+    display:grid;
+    place-content:center;
+    width:71%;
+    aspect-ratio:1;
+    border-radius:50%;
+    background:#fff;
+    text-align:center;
+    line-height:1.2;
+  }
+  .hist-anel-centro strong { color:#12394d; font-size:.91rem; font-variant-numeric:tabular-nums; }
+  .hist-anel-centro small { color:#496573; font-size:.62rem; }
+  .hist-legenda-composicao { list-style:none; display:grid; gap:5px; }
+  .hist-legenda-composicao li {
+    display:grid;
+    grid-template-columns:8px minmax(0,1fr) auto;
+    align-items:center;
+    gap:5px;
+    color:#25485a;
+    font-size:.73rem;
+    font-variant-numeric:tabular-nums;
+  }
+  .hist-legenda-composicao i { width:8px; height:8px; border-radius:50%; }
   @media(min-width:721px) {
     #mainContainer .main-content {
       grid-template-columns:minmax(285px,.74fr) minmax(0,1.26fr);
@@ -1189,38 +1221,6 @@
       border-radius:10px;
       background:#f2f8fa;
     }
-    .hist-composicao figcaption { grid-column:1/-1; font-weight:750; color:#12394d; font-size:.85rem; }
-    .hist-anel {
-      display:grid;
-      place-items:center;
-      width:100%;
-      aspect-ratio:1;
-      border-radius:50%;
-      background:conic-gradient(var(--fatias-historico,#dce9ef 0% 100%));
-    }
-    .hist-anel-centro {
-      display:grid;
-      place-content:center;
-      width:71%;
-      aspect-ratio:1;
-      border-radius:50%;
-      background:#fff;
-      text-align:center;
-      line-height:1.2;
-    }
-    .hist-anel-centro strong { color:#12394d; font-size:.91rem; font-variant-numeric:tabular-nums; }
-    .hist-anel-centro small { color:#496573; font-size:.62rem; }
-    .hist-legenda-composicao { list-style:none; display:grid; gap:5px; }
-    .hist-legenda-composicao li {
-      display:grid;
-      grid-template-columns:8px minmax(0,1fr) auto;
-      align-items:center;
-      gap:5px;
-      color:#25485a;
-      font-size:.73rem;
-      font-variant-numeric:tabular-nums;
-    }
-    .hist-legenda-composicao i { width:8px; height:8px; border-radius:50%; }
     #histChartCard .hist-painel-graficos:has(.hist-composicao:not([hidden])) {
       display:grid;
       grid-template-columns:minmax(0,1fr);
@@ -1279,20 +1279,45 @@
     #caixaVisao .caixa-metricas .info-card { min-height:40px; padding:3px; gap:1px; }
     #caixaVisao .caixa-estado .status-item { min-height:32px; padding:4px 6px; }
 
-    #histChartCard .hist-metrica-movel {
-      grid-template-columns:auto minmax(0,1fr);
+    #mainContainer #histChartCard {
+      display:grid;
+      grid-template-columns:minmax(0,1fr) minmax(0,42%);
       align-items:center;
-      gap:8px;
+      gap:3px 6px;
+      padding-block:7px;
     }
-    #histChartCard #histMetricaMovel { min-height:34px; }
+    #histChartCard #histTitle { margin:0; font-size:.9rem; }
+    #histChartCard #historicoMetricas,
+    #histChartCard #historicoConsumoDiario { grid-column:1 / -1; min-width:0; }
+    #histChartCard .hist-metrica-movel { display:block; font-size:0; }
+    #histChartCard #histMetricaMovel { min-height:30px; font-size:.78rem; }
     #histChartCard .hist-controls.hist-periods {
       grid-template-columns:repeat(12,minmax(0,1fr));
-      margin:4px 0;
+      gap:3px;
+      margin:0 0 4px;
     }
     #histChartCard .hist-controls.hist-periods > button { grid-column:span 3; }
     #histChartCard .hist-controls.hist-periods > button:nth-child(n+5) { grid-column:span 4; }
+    #histChartCard .hist-composicao:not([hidden]) {
+      display:grid;
+      grid-template-columns:64px minmax(0,1fr);
+      align-items:center;
+      gap:4px 8px;
+      margin:4px 0 0;
+      padding:5px 7px;
+      border:1px solid #dce9ef;
+      border-radius:9px;
+      background:#f2f8fa;
+    }
+    #histChartCard .hist-composicao figcaption { font-size:.76rem; }
+    #histChartCard .hist-legenda-composicao { gap:2px; }
+    #histChartCard .hist-nota-composicao {
+      grid-column:1 / -1;
+      color:#496573;
+      font-size:.65rem;
+    }
     #histChartCard #histMetricStats { order:1; }
-    #histChartCard .hist-footer { order:2; }
+    #histChartCard .hist-footer { order:2; margin-top:3px; }
   }
 </style>
 </head>
