@@ -1451,6 +1451,14 @@
     <div id="mqttDiagBanner" style="display:none; background:#fff3cd; border:2px solid #ffc107; border-radius:8px; padding:10px 14px; margin-bottom:8px; font-size:0.82rem; color:#856404;">
       <strong>⚠️ Erro MQTT:</strong> <span id="mqttDiagMsg">—</span><br>
       <small>Broker: <code id="mqttDiagHost">—</code></small>
+      <details id="mqttCorrigirAcesso" style="margin-top:8px" hidden>
+        <summary>Atualizar acesso de leitura</summary>
+        <form id="mqttAcessoForm" autocomplete="off" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
+          <label>Usuário <input name="user" type="text" required maxlength="128" autocomplete="off"></label>
+          <label>Senha <input name="pass" type="password" required maxlength="256" autocomplete="off"></label>
+          <button type="submit">Conectar</button>
+        </form>
+      </details>
     </div>
 
     <div id="alertSemLeitura" class="alert-banner alert-receptor" role="status">
@@ -1871,7 +1879,8 @@
   function mostrarOrigemSemLeitura() {
     const mensagem = document.getElementById('mensagemSemLeitura');
     if (!client?.connected) {
-      mensagem.textContent = 'PAINEL SEM CONEXÃO COM O EMQX';
+      mensagem.textContent = /\.emqxsl\.com$/i.test(MQTT_CONFIG.host) ?
+        'PAINEL SEM CONEXÃO COM O EMQX' : 'PAINEL SEM CONEXÃO COM O SERVIDOR MQTT';
     } else if (receptorOnline) {
       mensagem.textContent = 'RECEPTOR ONLINE · TRANSMISSOR SEM SINAL';
     } else if (lastReceptorContactTime || Date.now() - aberturaPainelEm >= RECEPTOR_TIMEOUT) {
@@ -2868,8 +2877,36 @@
       });
   }
 
-  function connectMQTT() {
-    const url = `wss://${MQTT_CONFIG.host}:${MQTT_CONFIG.port}${MQTT_CONFIG.path}`;
+  const mqttAcessoForm = document.getElementById('mqttAcessoForm');
+  const mqttCorrigirAcesso = document.getElementById('mqttCorrigirAcesso');
+  mqttAcessoForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const usuario = mqttAcessoForm.elements.namedItem('user');
+    const senha = mqttAcessoForm.elements.namedItem('pass');
+    const acesso = {
+      codigo: deviceMac,
+      host: MQTT_CONFIG.host,
+      port: MQTT_CONFIG.port,
+      path: MQTT_CONFIG.path,
+      username: usuario.value.trim(),
+      password: senha.value
+    };
+    if (!acessoValido(acesso)) return;
+    senha.value = '';
+    const conexaoAnterior = client;
+    client = null;
+    if (conexaoAnterior) conexaoAnterior.end(true);
+    Object.assign(MQTT_CONFIG, acesso);
+    mqttCorrigirAcesso.hidden = true;
+    document.getElementById('mqttDiagMsg').textContent = 'Verificando acesso de leitura…';
+    connectMQTT(acesso);
+  });
+
+  function connectMQTT(acessoPendente) {
+    const { host, port, path } = MQTT_CONFIG;
+    const url = `wss://${host}:${port}${path}`;
+    const usaEmqx = /\.emqxsl\.com$/i.test(host);
+    const nomeBroker = usaEmqx ? 'O EMQX' : 'O servidor MQTT';
     adicionarLog('🔄 Conectando ao broker MQTT...');
     document.getElementById('loadingSub').textContent = 'Conectando ao broker...';
 
@@ -2877,12 +2914,14 @@
     let subscriptionPending = false;
     let startupTimer;
     let mqttClient;
-    function mostrarFalha(msg) {
+    function mostrarFalha(msg, corrigirAcesso = false) {
       clearTimeout(startupTimer);
       updateConnectionStatus(false);
       document.getElementById('mqttDiagBanner').style.display = 'block';
       document.getElementById('mqttDiagMsg').textContent = msg;
-      document.getElementById('mqttDiagHost').textContent = MQTT_CONFIG.host + ':' + port;
+      document.getElementById('mqttDiagHost').textContent = host + ':' + port + path;
+      mqttCorrigirAcesso.hidden = !corrigirAcesso;
+      if (corrigirAcesso) mqttAcessoForm.elements.namedItem('user').value = MQTT_CONFIG.username;
       if (lastDataMessageTime) zerarInterfaceOffline('receptor');
       ocultarLoading(msg);
     }
@@ -2908,8 +2947,9 @@
     startupTimer = setTimeout(() => {
       if (client !== mqttClient || subscribed) return;
       mostrarFalha(subscriptionPending ?
-        'O EMQX não confirmou a assinatura dos tópicos. Confira as permissões da conta de leitura.' :
-        'Sem resposta do EMQX. Confira se este aparelho tem internet fora do Wi-Fi do receptor.');
+        nomeBroker + ' não confirmou a assinatura dos tópicos. Confira as permissões da conta de leitura.' :
+        usaEmqx ? 'Sem resposta do EMQX. Confira a conexão com a internet.' :
+          'Sem resposta do servidor MQTT. Se for local, confira a rede e o certificado deste aparelho.');
     }, 12000);
 
     mqttClient.on('connect', () => {
@@ -2922,10 +2962,14 @@
         subscriptionPending = false;
         if (error || !Array.isArray(granted) || granted.length !== 2 ||
             granted.some(item => item.qos > 2)) {
-          mostrarFalha('O EMQX recusou a assinatura. Confira os tópicos permitidos para a conta de leitura.');
+          mostrarFalha(nomeBroker + ' recusou a assinatura. Confira os tópicos permitidos para a conta de leitura.');
           return;
         }
         subscribed = true;
+        if (acessoPendente) {
+          try { localStorage.setItem(STORAGE_ACCESS_KEY, JSON.stringify(acessoPendente)); } catch (erro) {}
+          acessoPendente = null;
+        }
         clearTimeout(startupTimer);
         lastReceptorStatusTime = Date.now();
         updateConnectionStatus(true);
@@ -2949,7 +2993,12 @@
     mqttClient.on('close', aoDesconectar);
     mqttClient.on('error', err => {
       if (client !== mqttClient) return;
-      mostrarFalha('Erro MQTT: ' + (err.message || String(err)));
+      const mensagem = err.message || String(err);
+      const recusouAcesso = [4, 5, 134, 135].includes(err.code) ||
+        /not authori[sz]ed|bad user ?name or password/i.test(mensagem);
+      mostrarFalha(recusouAcesso ?
+        nomeBroker + ' recusou o login de leitura. Informe o usuário e a senha que funcionaram no console.' :
+        mensagem, recusouAcesso);
     });
 
     mqttClient.on('message', (topic, message, packet) => {
