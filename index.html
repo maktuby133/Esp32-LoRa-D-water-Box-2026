@@ -237,10 +237,10 @@
       margin-bottom: 5px;
       margin-top: 8px;
       align-items: stretch;
-      height: 370px;
+      min-height: 370px;
     }
     @media (max-width: 600px) { 
-      .main-content { grid-template-columns: 1fr; height: auto; }
+      .main-content { grid-template-columns: 1fr; min-height: 0; }
     }
 
     .card {
@@ -577,8 +577,22 @@
     .stat-unit  { font-size: 0.65rem; color: var(--gray); margin-top: 2px; }
     .stat-sub   { font-size: 0.62rem; color: var(--gray); margin-top: 3px; }
 
+
+    .hist-controls { display:flex; flex-wrap:wrap; gap:5px; }
+    .hist-periods { margin-top:8px; }
+    .hist-controls .hist-period-btn { min-height:30px; }
+    .hist-metric-stats { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px; margin:10px 0 6px; }
+    .hist-metric-stats > div { background:#f1f6fa; border-radius:8px; padding:6px 8px; }
+    .hist-metric-stats dt { color:var(--gray); font-size:.68rem; }
+    .hist-metric-stats dd { margin:2px 0 0; color:var(--primary-dark); font-size:.86rem; font-weight:800; }
+    #histChartWrapper { position:relative; flex:1 0 170px; min-height:170px; }
+    #histChartEmpty { flex:1 0 140px; display:grid; place-items:center; color:var(--gray); text-align:center; font-size:.78rem; }
+    .hist-note, .hist-footer { color:var(--gray); font-size:.73rem; margin:6px 0 0; }
+    .hist-footer { display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px 12px; }
+    #histChartCard [hidden] { display:none; }
+
     /* ── GRÁFICO HISTÓRICO ───────────────────────────── */
-    #histChartCard { padding: 12px 14px 10px; }
+    #histChartCard { min-width: 0; padding: 12px 14px 10px; }
     .hist-period-btn {
       font-size: 0.68rem; font-weight: 700;
       padding: 3px 9px; border-radius: 6px;
@@ -869,34 +883,39 @@
         </div>
       </div>
 
-      <!-- Gráfico histórico — mesma posição e tamanho do card original -->
-      <div class="card" id="histChartCard" style="min-height:0;overflow:hidden;">
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;margin-bottom:6px;flex-shrink:0;">
-          <div class="card-header" style="margin:0;"><i class="fas fa-chart-area"></i> Histórico de Nível</div>
-          <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
-            <span style="display:flex;align-items:center;gap:3px;font-size:0.65rem;color:var(--gray);font-weight:600;">
-              <span style="width:10px;height:2px;background:#0077b6;border-radius:2px;display:inline-block;"></span>%
-            </span>
-            <span style="display:flex;align-items:center;gap:3px;font-size:0.65rem;color:var(--gray);font-weight:600;">
-              <span style="width:10px;height:2px;background:#38b000;border-radius:2px;display:inline-block;"></span>L
-            </span>
+      <section class="card" id="histChartCard" aria-labelledby="histTitle">
+        <h2 class="card-header" id="histTitle"><i class="fas fa-chart-area" aria-hidden="true"></i> Histórico de leituras</h2>
+        <div class="hist-controls" role="group" aria-label="Métrica do gráfico">
+          <button type="button" class="hist-period-btn active" data-metrica-historico="nivel" aria-pressed="true" onclick="selecionarMetricaHistorico('nivel')">Nível</button>
+          <button type="button" class="hist-period-btn" data-metrica-historico="volume" aria-pressed="false" onclick="selecionarMetricaHistorico('volume')">Volume</button>
+          <button type="button" class="hist-period-btn" data-metrica-historico="variacao" aria-pressed="false" onclick="selecionarMetricaHistorico('variacao')">Variação</button>
+          <button type="button" class="hist-period-btn" data-metrica-historico="lora" aria-pressed="false" onclick="selecionarMetricaHistorico('lora')">Sinal LoRa</button>
+          <button type="button" class="hist-period-btn" data-metrica-historico="sensor" aria-pressed="false" onclick="selecionarMetricaHistorico('sensor')">Sensor</button>
+        </div>
+        <div class="hist-controls hist-periods" role="group" aria-label="Período do histórico">
             <button class="hist-period-btn active" id="btn30m" aria-pressed="true" onclick="setPeriod(30)">30m</button>
-            <button class="hist-period-btn" id="btn1h"  onclick="setPeriod(60)">1h</button>
-            <button class="hist-period-btn" id="btn6h"  onclick="setPeriod(360)">6h</button>
+            <button class="hist-period-btn" id="btn1h" aria-pressed="false" onclick="setPeriod(60)">1h</button>
+            <button class="hist-period-btn" id="btn6h" aria-pressed="false" onclick="setPeriod(360)">6h</button>
             <button class="hist-period-btn" id="btn12h" aria-pressed="false" onclick="setPeriod(720)">12h</button>
             <button class="hist-period-btn" id="btn24h" aria-pressed="false" onclick="setPeriod(1440)">24h</button>
             <button class="hist-period-btn" id="btn30d" aria-pressed="false" onclick="setPeriod(PERIODO_30_DIAS)">30 dias</button>
             <button class="hist-period-btn" id="btnAll" aria-pressed="false" onclick="setPeriod(0)">Tudo</button>
-          </div>
         </div>
-        <div id="histChartEmpty" style="display:none;flex:1;align-items:center;justify-content:center;text-align:center;color:var(--gray);font-size:0.78rem;">
-          <div><i class="fas fa-chart-line" style="font-size:1.6rem;opacity:0.25;display:block;margin-bottom:6px;"></i>Aguardando leituras...</div>
+        <dl id="histMetricStats" class="hist-metric-stats">
+          <div><dt>Mínimo</dt><dd id="histMin">—</dd></div>
+          <div><dt>Média</dt><dd id="histAvg">—</dd></div>
+          <div><dt>Máximo</dt><dd id="histMax">—</dd></div>
+        </dl>
+        <div id="histChartEmpty">Aguardando leituras…</div>
+        <div id="histChartWrapper" hidden>
+          <canvas id="histChart" role="img" aria-label="Gráfico da métrica e do período selecionados"></canvas>
         </div>
-        <div id="histChartWrapper" style="flex:1;min-height:0;overflow:hidden;position:relative;">
-          <canvas id="histChart"></canvas>
+        <p id="histVariacaoLegenda" class="hist-note" hidden>Verde: ganho de volume. Laranja: queda de volume entre leituras.</p>
+        <div class="hist-footer">
+          <span id="histContagem">—</span>
+          <span id="histConsumoPeriodo">Consumo estimado: —</span>
         </div>
-        <p id="histConsumoPeriodo" style="margin:4px 0 0;font-size:0.75rem;color:var(--gray);flex-shrink:0;">Consumo estimado no período: —</p>
-      </div>
+      </section>
     </div>
 
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;flex-shrink:0;margin-bottom:10px;" id="bottomGrid">
@@ -931,7 +950,7 @@
 
   <!-- Modal de Estatísticas do Dia -->
   <div id="modalStats" class="modal">
-    <div class="modal-content" style="max-width:360px;">
+    <div class="modal-content" style="max-width:420px;max-height:calc(100dvh - 24px);overflow-y:auto;">
       <h3><i class="fas fa-chart-bar"></i> Estatísticas do Dia <span style="font-size:0.7rem;font-weight:500;color:var(--gray);" id="statsDateLabel"></span></h3>
       <div class="stats-grid" style="margin-top:12px;">
         <div class="stat-card min">
@@ -970,9 +989,24 @@
           <div class="stat-unit"></div>
           <div class="stat-sub" id="statLastAgo">há --min</div>
         </div>
+        <div class="stat-card empty">
+          <div class="stat-label">Consumo estimado</div>
+          <div class="stat-value" id="statConsumoDia">—</div>
+          <div class="stat-unit">L</div>
+        </div>
+        <div class="stat-card min">
+          <div class="stat-label">Leituras com falha</div>
+          <div class="stat-value" id="statFalhasDia">—</div>
+        </div>
+        <div class="stat-card hours">
+          <div class="stat-label">Sinal LoRa médio</div>
+          <div class="stat-value" id="statLoraDia">—</div>
+          <div class="stat-unit">dBm</div>
+        </div>
       </div>
       <div class="modal-buttons" style="margin-top:16px;">
-        <button class="btn btn-confirm" onclick="fecharModalStats()">Fechar</button>
+        <button class="btn btn-cancel" onclick="fecharModalStats()">Fechar</button>
+        <button class="btn btn-confirm" onclick="abrirGraficosHistorico()">Ver gráficos</button>
       </div>
     </div>
   </div>
@@ -1329,14 +1363,7 @@
 
   function processarDados(payload, sensorOK, isCached, apenasExibir = false) {
     if (payload.config_volume_total > 0) {
-      const capacidadeAnterior = savedCapacityTotal;
       savedCapacityTotal = payload.config_volume_total;
-      // Se a capacidade mudou (novo config do transmissor), força atualização do gráfico
-      if (capacidadeAnterior !== savedCapacityTotal && histChart) {
-        histChart.options.scales.yLit.max = savedCapacityTotal;
-        histChart.options.scales.yLit.suggestedMax = savedCapacityTotal;
-        histChart.update('active');
-      }
     }
 
     if (!sensorOK) {
@@ -1526,11 +1553,28 @@
   }
   function fecharModalStats() { document.getElementById('modalStats').classList.remove('show'); }
 
+  function abrirGraficosHistorico() {
+    fecharModalStats();
+    document.getElementById('histTitle').scrollIntoView({ block: 'start' });
+    document.querySelector('[data-metrica-historico][aria-pressed="true"]').focus({ preventScroll: true });
+  }
+
   function atualizarEstatisticas() {
     const hoje = new Date();
     const inicioDia = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()).getTime();
-    const dadosHoje = historico.filter(i => i.timestamp >= inicioDia && i.status !== 'sensor_error');
-    if (dadosHoje.length === 0) return;
+    const leiturasHoje = historico.filter(i =>
+      i.timestamp >= inicioDia && i.timestamp <= hoje.getTime() && i.status !== 'cached'
+    ).sort((a, b) => a.timestamp - b.timestamp);
+    const dadosHoje = leiturasHoje.filter(i => i.status !== 'sensor_error');
+    const sinais = pontosHistorico(leiturasHoje, 'lora').map(p => p.y).filter(Number.isFinite);
+    const consumo = calcularConsumoEstimado(leiturasHoje);
+    const formatar = valor => valor.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+    document.getElementById('statConsumoDia').textContent = consumo === null ? '—' : formatar(consumo);
+    document.getElementById('statFalhasDia').textContent = leiturasHoje.length
+      ? formatar(leiturasHoje.length - dadosHoje.length) : '—';
+    document.getElementById('statLoraDia').textContent = sinais.length
+      ? formatar(sinais.reduce((soma, sinal) => soma + sinal, 0) / sinais.length) : '—';
+    document.getElementById('statsDateLabel').textContent = hoje.toLocaleDateString('pt-BR', {weekday:'short', day:'2-digit', month:'2-digit'});
 
     // Mín / Máx / Média
     let minVal = Infinity, maxVal = -Infinity, minTs = 0, maxTs = 0, soma = 0;
@@ -1542,7 +1586,7 @@
     const avg = Math.round(soma / dadosHoje.length);
 
     // Maior enchimento e maior consumo (variação entre leituras consecutivas)
-    const ordem = dadosHoje.slice().sort((a,b) => a.timestamp - b.timestamp);
+    const ordem = dadosHoje;
     let maiorEnchimento = 0, tsEnchimento = 0;
     let maiorConsumo    = 0, tsConsumo    = 0;
     for (let i = 1; i < ordem.length; i++) {
@@ -1558,11 +1602,11 @@
 
     const fmt = ts => new Date(ts).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'});
 
-    document.getElementById('statMin').textContent      = minVal;
-    document.getElementById('statMinTime').textContent  = fmt(minTs);
-    document.getElementById('statMax').textContent      = maxVal;
-    document.getElementById('statMaxTime').textContent  = fmt(maxTs);
-    document.getElementById('statAvg').textContent      = avg;
+    document.getElementById('statMin').textContent      = dadosHoje.length ? minVal : '—';
+    document.getElementById('statMinTime').textContent  = minTs ? fmt(minTs) : '—';
+    document.getElementById('statMax').textContent      = dadosHoje.length ? maxVal : '—';
+    document.getElementById('statMaxTime').textContent  = maxTs ? fmt(maxTs) : '—';
+    document.getElementById('statAvg').textContent      = dadosHoje.length ? avg : '—';
     document.getElementById('statReadings').textContent = dadosHoje.length + ' leituras';
     document.getElementById('statFill').textContent     = maiorEnchimento > 0 ? '+' + maiorEnchimento : '--';
     document.getElementById('statFillTime').textContent = maiorEnchimento > 0 ? fmt(tsEnchimento) : '--:--';
@@ -1570,7 +1614,6 @@
     document.getElementById('statEmptyTime').textContent= maiorConsumo > 0 ? fmt(tsConsumo) : '--:--';
     document.getElementById('statLastHour').textContent = ultima ? fmt(ultima.timestamp) : '--:--';
     document.getElementById('statLastAgo').textContent  = ultima ? (agoMin < 1 ? 'agora' : 'há ' + agoMin + 'min') : '--';
-    document.getElementById('statsDateLabel').textContent = hoje.toLocaleDateString('pt-BR', {weekday:'short', day:'2-digit', month:'2-digit'});
   }
 
   function confirmarNotifCritica() {
@@ -1614,242 +1657,165 @@
     historico = historico.filter(leitura => leitura.fromSheets || restantes-- > 0);
   }
 
-  function atualizarGrafico() {
-    // ── separa normais e erros de sensor ──
-    let todosNoPeriodo = periodoMinutos === PERIODO_30_DIAS
-      ? historico.filter(leitura => leitura.fromSheets)
-      : historico.slice();
-    if (periodoMinutos > 0) {
-      const corte = Date.now() - periodoMinutos * 60 * 1000;
-      todosNoPeriodo = todosNoPeriodo.filter(i => i.timestamp >= corte);
-    }
-    todosNoPeriodo.sort((a, b) => a.timestamp - b.timestamp);
-    const consumo = calcularConsumoEstimado(todosNoPeriodo);
-    document.getElementById('histConsumoPeriodo').textContent = 'Consumo estimado no período: ' +
-      (consumo === null ? '—' : consumo.toLocaleString('pt-BR', {maximumFractionDigits: 1}) + ' L');
-    let dados = todosNoPeriodo.filter(i => i.status !== 'sensor_error');
-    const errosSensor = todosNoPeriodo.filter(i => i.status === 'sensor_error');
+  const METRICAS_HISTORICO = {
+    nivel:  { rotulo: 'Nível', unidade: '%', cor: '#0077b6', min: 0, max: 100 },
+    volume: { rotulo: 'Volume', unidade: ' L', cor: '#14804a', min: 0 },
+    lora:   { rotulo: 'Sinal LoRa', unidade: ' dBm', cor: '#6941c6' },
+    variacao: { rotulo: 'Variação de volume', unidade: ' L', cor: '#0077b6' },
+    sensor: { rotulo: 'Sensor', unidade: '', cor: '#be303c', min: 0, max: 1 }
+  };
+  let metricaHistorico = 'nivel';
 
-    // ── agregação por intervalo — evita gráfico poluído com muitos pontos ──
-    const intervaloMs =
-      periodoMinutos === PERIODO_30_DIAS ? 2 * 60 * 60 * 1000 : // 30 dias → média a cada 2h
-      periodoMinutos === 0   ? 10 * 60 * 1000 :   // Tudo  → média cada 10min
-      periodoMinutos >= 1440 ? 15 * 60 * 1000 :   // 24h   → média cada 15min
-      periodoMinutos >= 720  ? 10 * 60 * 1000 :   // 12h   → média cada 10min
-      periodoMinutos >= 360  ?  5 * 60 * 1000 :   // 6h    → média cada 5min
-      periodoMinutos >= 60   ?  2 * 60 * 1000 :   // 1h    → média cada 2min
-                                0;                 // 30m   → sem agregação
-    if (intervaloMs > 0 && dados.length > 0) {
-      const agregados = [];
-      let bucket = null;
-      dados.forEach(d => {
-        const slot = Math.floor(d.timestamp / intervaloMs) * intervaloMs;
-        if (!bucket || bucket.slot !== slot) {
-          if (bucket) agregados.push(bucket);
-          bucket = { slot, timestamp: d.timestamp, pctSum: 0, litSum: 0, count: 0 };
+  function selecionarMetricaHistorico(metrica) {
+    metricaHistorico = metrica;
+    document.querySelectorAll('[data-metrica-historico]').forEach(botao => {
+      const ativo = botao.dataset.metricaHistorico === metrica;
+      botao.classList.toggle('active', ativo);
+      botao.setAttribute('aria-pressed', String(ativo));
+    });
+    atualizarGrafico();
+  }
+
+  function pontosHistorico(leituras, metrica) {
+    let volumeAnterior = null;
+    return leituras.map(leitura => {
+      const falha = leitura.status === 'sensor_error';
+      const volume = !falha && leitura.volumeValido !== false &&
+        Number.isFinite(leitura.liters) && leitura.liters >= 0 ? leitura.liters : null;
+      let valor;
+      switch (metrica) {
+        case 'nivel':
+          valor = !falha && leitura.percentage >= 0 && leitura.percentage <= 100 ? leitura.percentage : null;
+          break;
+        case 'volume':
+          valor = volume;
+          break;
+        case 'lora': {
+          const rssi = leitura.lora_signal?.rssi;
+          valor = Number.isFinite(rssi) && rssi < 0 ? rssi : null;
+          break;
         }
-        bucket.pctSum += d.percentage;
-        bucket.litSum += d.liters;
-        bucket.count++;
-      });
-      if (bucket) agregados.push(bucket);
-      dados = agregados.map(b => ({
-        timestamp:  b.timestamp,
-        percentage: Math.round(b.pctSum / b.count),
-        liters:     Math.round(b.litSum / b.count),
-        status:     'normal'
-      }));
-    }
+        case 'variacao':
+          valor = volume !== null && volumeAnterior !== null ? volume - volumeAnterior : null;
+          break;
+        case 'sensor':
+          valor = falha ? 1 : 0;
+          break;
+      }
+      if (leitura.status !== 'cached') volumeAnterior = volume;
+      return { x: leitura.timestamp, y: valor };
+    });
+  }
 
-    const emptyEl   = document.getElementById('histChartEmpty');
-    const wrapperEl = document.getElementById('histChartWrapper');
-    if (dados.length < 2) {
-      emptyEl.style.display   = 'block';
-      wrapperEl.style.display = 'none';
+  function atualizarGrafico() {
+    const fim = Date.now();
+    const inicio = periodoMinutos > 0 ? fim - periodoMinutos * 60000 : 0;
+    const leituras = historico.filter(leitura =>
+      Number.isFinite(leitura.timestamp) && leitura.timestamp >= inicio && leitura.timestamp <= fim &&
+      leitura.status !== 'cached' && (periodoMinutos !== PERIODO_30_DIAS || leitura.fromSheets)
+    ).sort((a, b) => a.timestamp - b.timestamp);
+    const metrica = METRICAS_HISTORICO[metricaHistorico];
+    const pontos = pontosHistorico(leituras, metricaHistorico);
+    const valores = pontos.map(ponto => ponto.y).filter(Number.isFinite);
+    const falhas = leituras.filter(leitura => leitura.status === 'sensor_error').length;
+    const consumo = calcularConsumoEstimado(leituras);
+    const numero = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+    const faixa = valores.length && metricaHistorico !== 'sensor'
+      ? [
+          Math.min(...valores),
+          valores.reduce((soma, valor) => soma + valor, 0) / valores.length,
+          Math.max(...valores)
+        ].map(valor => numero.format(valor) + metrica.unidade)
+      : ['—', '—', '—'];
+    document.getElementById('histMetricStats').hidden = metricaHistorico === 'sensor';
+    ['histMin', 'histAvg', 'histMax'].forEach((id, indice) => {
+      document.getElementById(id).textContent = faixa[indice];
+    });
+    document.getElementById('histContagem').textContent = leituras.length
+      ? numero.format(leituras.length) + ' leituras · ' + numero.format(falhas) + ' com falha'
+      : 'Sem leituras no período';
+    document.getElementById('histConsumoPeriodo').textContent = 'Consumo estimado: ' +
+      (consumo === null ? '—' : numero.format(consumo) + ' L');
+    document.getElementById('histVariacaoLegenda').hidden = metricaHistorico !== 'variacao';
+
+    const vazio = document.getElementById('histChartEmpty');
+    const area = document.getElementById('histChartWrapper');
+    const mostrar = valores.length > 0 && typeof Chart === 'function';
+    vazio.hidden = mostrar;
+    area.hidden = !mostrar;
+    if (!mostrar) {
+      vazio.textContent = valores.length ? 'Gráfico indisponível.' : 'Sem dados para este gráfico no período.';
       return;
     }
-    emptyEl.style.display   = 'none';
-    wrapperEl.style.display = 'block';
 
-    const formatoHora = periodoMinutos === 0 || periodoMinutos >= 720
-      ? {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}
-      : {hour:'2-digit', minute:'2-digit', second:'2-digit'};
-    const labels = dados.map(i => new Date(i.timestamp).toLocaleString('pt-BR', formatoHora));
-    const dataPct   = dados.map(i => i.percentage);
-    const dataLit   = dados.map(i => i.liters);
-
-    // Pontos de falha de sensor — mapeados para o índice mais próximo no eixo X
-    const dataErros = dados.map(d => {
-      const temErro = errosSensor.some(e => Math.abs(e.timestamp - d.timestamp) < 120000);
-      return temErro ? d.percentage : null;
-    });
-    const maxLitros = savedCapacityTotal > 0 ? savedCapacityTotal : Math.max(...dataLit, 1);
-
-    const isMobile = window.innerWidth <= 600;
-
-    const makeGradient = (ctx, color1, color2) => {
-      const g = ctx.createLinearGradient(0, 0, 0, ctx.canvas.height);
-      g.addColorStop(0, color1);
-      g.addColorStop(1, color2);
-      return g;
+    const variacao = metricaHistorico === 'variacao';
+    const sensor = metricaHistorico === 'sensor';
+    const colorePonto = ponto => ponto.raw?.y > 0 ? (sensor ? '#be303c' : '#14804a') : (sensor ? '#14804a' : '#c25b1a');
+    const serie = {
+      type: variacao ? 'bar' : sensor ? 'scatter' : 'line',
+      label: metrica.rotulo,
+      data: pontos,
+      borderColor: metrica.cor,
+      backgroundColor: variacao || sensor ? colorePonto : metrica.cor + '22',
+      pointBackgroundColor: sensor ? colorePonto : metrica.cor,
+      borderWidth: variacao ? 0 : 2,
+      maxBarThickness: 18,
+      fill: !variacao && !sensor && metricaHistorico !== 'lora',
+      pointRadius: sensor || valores.length <= 45 ? 3 : 0,
+      pointHoverRadius: 5,
+      spanGaps: false
+    };
+    const tempoCurto = fim - leituras[0].timestamp <= 12 * 3600000;
+    const horario = new Intl.DateTimeFormat('pt-BR', tempoCurto
+      ? { hour: '2-digit', minute: '2-digit' }
+      : { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const detalhe = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'medium' });
+    const eixoVertical = {
+      min: metrica.min,
+      max: metrica.max,
+      suggestedMax: metricaHistorico === 'volume' && savedCapacityTotal > 0 ? savedCapacityTotal : undefined,
+      ticks: {
+        maxTicksLimit: 5,
+        stepSize: sensor ? 1 : undefined,
+        callback: valor => sensor ? (valor === 0 ? 'OK' : 'Falha') : numero.format(valor) + metrica.unidade
+      },
+      grid: { color: '#e8eef4' }
     };
 
-    const chartOptions = {
-      responsive: true,
-      maintainAspectRatio: false,
-      animation: { duration: 400 },
-      interaction: { mode: 'index', intersect: false },
-      plugins: {
-        legend: { display: false },
-        annotation: {
-          annotations: {
-            linhaCritica: {
-              type: 'line',
-              yMin: 20, yMax: 20,
-              yScaleID: 'yPct',
-              borderColor: 'rgba(230,57,70,0.5)',
-              borderWidth: 1.5,
-              borderDash: [6, 4],
-              label: {
-                display: true,
-                content: '⚠️ 20%',
-                position: 'end',
-                backgroundColor: 'rgba(230,57,70,0.15)',
-                color: '#e63946',
-                font: { size: 10, weight: '600' },
-                padding: { x: 6, y: 3 }
+    if (!histChart) {
+      histChart = new Chart(document.getElementById('histChart'), {
+        type: 'line',
+        data: { datasets: [] },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          interaction: { mode: 'nearest', axis: 'x', intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                title: itens => detalhe.format(itens[0].parsed.x),
+                label: item => {
+                  const valor = item.parsed.y;
+                  if (metricaHistorico === 'sensor') return valor === 1 ? 'Sensor: falha' : 'Sensor: OK';
+                  return item.dataset.label + ': ' + numero.format(valor) + METRICAS_HISTORICO[metricaHistorico].unidade;
+                }
               }
             }
-          }
-        },
-        tooltip: {
-          backgroundColor: 'rgba(2,62,138,0.95)',
-          titleColor: '#90e0ef',
-          bodyColor:  '#ffffff',
-          padding: 12,
-          cornerRadius: 10,
-          borderColor: 'rgba(144,224,239,0.3)',
-          borderWidth: 1,
-          callbacks: {
-            title: items => '🕐 ' + items[0].label,
-            label: item => {
-              if (item.datasetIndex === 0) return `  💧 Nível: ${item.raw}%`;
-              if (item.datasetIndex === 1) return `  🪣 Volume: ${item.raw} L`;
-              if (item.datasetIndex === 2 && item.raw !== null) return `  🚨 Falha de sensor`;
-              return null;
-            },
-            filter: item => item.raw !== null
-          }
+          },
+          scales: { x: { type: 'linear' }, y: eixoVertical }
         }
-      },
-      scales: {
-        x: {
-          ticks: {
-            font: { size: isMobile ? 8 : 10 },
-            color: '#6c757d',
-            maxRotation: 45,
-            minRotation: 0,
-            autoSkip: true,
-            maxTicksLimit: isMobile ? 5 : 10
-          },
-          grid: { display: false }
-        },
-        yPct: {
-          type: 'linear',
-          position: 'left',
-          min: 0, max: 100,
-          ticks: {
-            callback: v => v + '%',
-            font: { size: isMobile ? 9 : 11 },
-            color: '#0077b6',
-            maxTicksLimit: 6
-          },
-          grid: { color: 'rgba(0,0,0,0.05)', borderDash: [4,4] }
-        },
-        yLit: {
-          type: 'linear',
-          position: 'right',
-          min: 0,
-          max: savedCapacityTotal > 0 ? savedCapacityTotal : undefined,
-          suggestedMax: savedCapacityTotal > 0 ? savedCapacityTotal : maxLitros * 1.1,
-          ticks: {
-            callback: v => v + ' L',
-            font: { size: isMobile ? 9 : 11 },
-            color: '#38b000',
-            maxTicksLimit: 6
-          },
-          grid: { display: false }
-        }
-      }
-    };
-
-    const ctx = document.getElementById('histChart');
-
-    if (typeof Chart !== 'function') return;
-    if (!histChart) {
-      histChart = new Chart(ctx, {
-        type: 'line',
-        data: {
-          labels,
-          datasets: [
-            {
-              label: 'Nível %',
-              data: dataPct,
-              yAxisID: 'yPct',
-              borderColor: '#0077b6',
-              backgroundColor: ctx2 => makeGradient(ctx2.chart.ctx, 'rgba(0,119,182,0.30)', 'rgba(0,119,182,0.02)'),
-              borderWidth: 2.5,
-              fill: true,
-              tension: 0.4,
-              pointRadius: 0,
-              pointBackgroundColor: '#0077b6',
-              pointBorderColor: '#ffffff',
-              pointBorderWidth: 2,
-              pointHoverRadius: 6,
-              pointHoverBackgroundColor: '#023e8a'
-            },
-            {
-              label: 'Litros',
-              data: dataLit,
-              yAxisID: 'yLit',
-              borderColor: '#38b000',
-              backgroundColor: ctx2 => makeGradient(ctx2.chart.ctx, 'rgba(56,176,0,0.18)', 'rgba(56,176,0,0.01)'),
-              borderWidth: 2,
-              fill: true,
-              tension: 0.4,
-              borderDash: [6, 3],
-              pointRadius: 0,
-              pointBackgroundColor: '#38b000',
-              pointBorderColor: '#ffffff',
-              pointBorderWidth: 2,
-              pointHoverRadius: 5,
-              pointHoverBackgroundColor: '#166534'
-            },
-            {
-              label: 'Falha Sensor',
-              data: dataErros,
-              yAxisID: 'yPct',
-              type: 'scatter',
-              pointRadius: 4,
-              pointBackgroundColor: '#e63946',
-              pointBorderColor: '#ffffff',
-              pointBorderWidth: 1,
-              pointHoverRadius: 6,
-              showLine: false
-            }
-          ]
-        },
-        options: chartOptions
       });
-    } else {
-      histChart.data.labels                      = labels;
-      histChart.data.datasets[0].data            = dataPct;
-      histChart.data.datasets[1].data            = dataLit;
-      histChart.data.datasets[2].data            = dataErros;
-      histChart.options.scales.yLit.max          = savedCapacityTotal > 0 ? savedCapacityTotal : undefined;
-      histChart.options.scales.yLit.suggestedMax = savedCapacityTotal > 0 ? savedCapacityTotal : maxLitros * 1.1;
-      histChart.update('active');
     }
+    histChart.data.datasets = [serie];
+    histChart.options.scales.x.ticks = {
+      maxTicksLimit: window.innerWidth <= 600 ? 4 : 7,
+      maxRotation: 0,
+      callback: valor => horario.format(valor)
+    };
+    histChart.options.scales.y = eixoVertical;
+    histChart.update('none');
   }
 
   let _ultimoLogTexto = ''; let _ultimoLogTipo = '';
