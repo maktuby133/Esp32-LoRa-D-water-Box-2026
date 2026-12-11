@@ -3195,9 +3195,14 @@
     document.getElementById('ativarNivelBaixo').checked = config.low !== null;
     document.getElementById('ativarNivelAlto').checked = config.high !== null;
     document.getElementById('ativarFalhaSensor').checked = config.sensor;
-    document.getElementById('notifStatusMsg').textContent = config.ativo ?
-      'Avisos cadastrados neste aparelho.' : '';
+    const permissao = window.Notification?.permission;
+    document.getElementById('notifStatusMsg').textContent = permissao === 'denied'
+      ? 'Notificações bloqueadas neste aparelho. Libere a permissão do site nos ajustes do navegador.'
+      : config.ativo ? 'Avisos cadastrados neste aparelho. Use “Testar aviso” para verificar a entrega.'
+      : permissao === 'granted' ? 'Permissão já concedida. Ative e toque em “Salvar avisos”.'
+      : 'Ative e toque em “Salvar avisos” para pedir a permissão do navegador.';
     document.getElementById('modalNotif').showModal();
+    if (suportaPushCaixa() && permissao !== 'denied') prepararPushCaixa().catch(() => {});
   }
 
   function fecharModalNotif() { document.getElementById('modalNotif').close(); }
@@ -3246,6 +3251,40 @@
     }
   }
 
+  function suportaPushCaixa() {
+    return window.isSecureContext && 'serviceWorker' in navigator &&
+      'PushManager' in window && 'Notification' in window;
+  }
+
+  let preparoPushCaixa;
+  function prepararPushCaixa() {
+    if (!preparoPushCaixa) {
+      const worker = (async () => {
+        try {
+          await esperarPush(navigator.serviceWorker.register('./sw-caixa.js', {scope:'./',updateViaCache:'none'}),
+            'O navegador demorou para carregar sw-caixa.js.');
+        } catch (error) {
+          throw new Error('Não foi possível carregar sw-caixa.js. Confira se ele está publicado junto do index.html.');
+        }
+        return esperarPush(navigator.serviceWorker.ready,
+          'O serviço de notificações não ficou pronto. Recarregue o painel e tente novamente.');
+      })();
+      preparoPushCaixa = Promise.all([worker, chamarPush('/key')])
+        .then(([registration,{publicKey}]) => {
+          if (typeof publicKey !== 'string' || !publicKey) {
+            throw new Error('O servidor de avisos não devolveu a chave de ativação.');
+          }
+          const key = Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')),c => c.charCodeAt(0));
+          return {registration,key};
+        })
+        .catch(error => {
+          preparoPushCaixa = null;
+          throw error;
+        });
+    }
+    return preparoPushCaixa;
+  }
+
   async function salvarConfigNotif() {
     const botao = document.getElementById('salvarPush');
     const status = document.getElementById('notifStatusMsg');
@@ -3268,33 +3307,25 @@
       const device = deviceMac;
       if (!device) throw new Error('Abra o painel da sua caixa primeiro.');
       if (ativo) {
-        if (!window.isSecureContext || !('serviceWorker' in navigator) ||
-            !('PushManager' in window) || !('Notification' in window)) {
-          throw new Error('Abra o painel por HTTPS num navegador com suporte a Web Push.');
+        if (!suportaPushCaixa()) {
+          throw new Error('Abra o painel por HTTPS num navegador com suporte a Web Push. No iPhone, abra pelo ícone instalado.');
         }
         if (PUSH_WORKER_URL.includes('SEU-WORKER')) throw new Error('Configure o endereço do Worker no index.html.');
-        status.textContent = 'Aguardando permissão do navegador…';
-        const permissao = Notification.permission === 'granted' ? 'granted' :
-          await esperarPush(Notification.requestPermission(),
+        if (Notification.permission === 'denied') {
+          throw new Error('Notificações bloqueadas. Libere a permissão do site nos ajustes do navegador.');
+        }
+        if (Notification.permission === 'default') {
+          status.textContent = 'Aguardando permissão do navegador…';
+          const permissao = await esperarPush(Notification.requestPermission(),
             'O navegador ainda aguarda a permissão. Permita os avisos e tente de novo.', 30000);
-        if (permissao !== 'granted') {
-          throw new Error('Permita as notificações nas configurações do navegador.');
+          if (permissao !== 'granted') {
+            throw new Error(permissao === 'denied'
+              ? 'Notificações bloqueadas. Libere a permissão do site nos ajustes do navegador.'
+              : 'Pedido de permissão fechado. Toque em “Salvar avisos” para tentar de novo.');
+          }
         }
-        status.textContent = 'Conectando ao servidor de avisos…';
-        const {publicKey} = await chamarPush('/key');
-        if (typeof publicKey !== 'string' || !publicKey) {
-          throw new Error('O servidor de avisos não devolveu a chave de ativação.');
-        }
-        const key = Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')),c => c.charCodeAt(0));
-        status.textContent = 'Preparando notificações neste aparelho…';
-        try {
-          await esperarPush(navigator.serviceWorker.register('./sw-caixa.js', {scope:'./'}),
-            'O navegador demorou para carregar sw-caixa.js.');
-        } catch (error) {
-          throw new Error('Não foi possível carregar sw-caixa.js. Confira se ele está publicado junto do index.html.');
-        }
-        const registration = await esperarPush(navigator.serviceWorker.ready,
-          'O serviço de notificações não ficou pronto. Recarregue o painel e tente novamente.');
+        status.textContent = 'Preparando a inscrição dos avisos…';
+        const {registration,key} = await prepararPushCaixa();
         let sub = await esperarPush(registration.pushManager.getSubscription(),
           'O navegador demorou para consultar a inscrição.');
         if (sub && String(new Uint8Array(sub.options.applicationServerKey)) !== String(key)) {
