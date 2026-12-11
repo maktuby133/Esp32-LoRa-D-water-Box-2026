@@ -796,6 +796,39 @@
     @media(prefers-reduced-motion:reduce) {
       .caixa-leitura .water, .caixa-leitura .water::before, .caixa-leitura .water::after { transition:none; animation:none; }
     }
+    .stats-dialog { position:fixed; inset:0; margin:auto; width:min(560px, calc(100% - 24px)); max-width:none; max-height:calc(100dvh - 24px); padding:0; border:1px solid #d9e8ee; border-radius:20px; background:#fff; color:#17384a; box-shadow:0 18px 80px #102a4270; overflow:auto; text-align:left; }
+    .stats-dialog::backdrop { background:#102c42a8; }
+    .stats-dialog-header, .stats-dialog-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 20px; background:#fff; }
+    .stats-dialog-header { border-bottom:1px solid #e2edf2; }
+    .stats-dialog-header h2 { font-size:1.15rem; line-height:1.2; }
+    .stats-dialog-header p { color:#526d7a; font-size:.81rem; margin-top:4px; }
+    .stats-close { min-width:40px; min-height:40px; border:0; border-radius:10px; background:#edf5f8; color:#234b60; cursor:pointer; font:inherit; font-size:1.45rem; }
+    .stats-dialog-body { padding:15px 20px; display:grid; gap:13px; }
+    .stats-resumo { display:grid; grid-template-columns:1.15fr 1fr; gap:12px; padding:14px; background:#103b52; color:#fff; border-radius:14px; }
+    .stats-resumo > div { min-width:0; }
+    .stats-resumo > div > span, .stats-resumo small { color:#d3e8f1; font-size:.74rem; }
+    .stats-resumo strong { display:block; margin-top:3px; color:#fff; font-size:clamp(1.14rem, 5vw, 1.66rem); line-height:1.12; overflow-wrap:anywhere; }
+    .stats-section { border:1px solid #dce9ef; border-radius:12px; padding:10px 12px; }
+    .stats-section-heading { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:3px 10px; }
+    .stats-section h3 { font-size:.92rem; }
+    .stats-section-heading > span { color:#526d7a; font-size:.75rem; }
+    .stats-detail-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-top:8px; }
+    .stats-detail-three { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .stats-detail-grid > div { padding:7px; background:#eff6f9; border-radius:8px; min-width:0; }
+    .stats-detail-grid dt, .stats-detail-grid small { color:#456474; font-size:.72rem; }
+    .stats-detail-grid dd { margin:3px 0 0; font-size:.93rem; }
+    .stats-range { padding-top:10px; }
+    .stats-range-track { position:relative; height:6px; border-radius:5px; background:#dceaf0; }
+    .stats-range-fill { position:absolute; height:100%; left:var(--minimo); right:calc(100% - var(--maximo)); min-width:3px; border-radius:5px; background:#1188aa; }
+    .stats-range-scale { display:flex; justify-content:space-between; color:#526d7a; font-size:.67rem; margin-top:3px; }
+    .stats-dialog-footer { position:sticky; bottom:0; justify-content:flex-end; border-top:1px solid #e2edf2; }
+    .stats-dialog-footer button { min-height:39px; }
+    .stats-dialog :focus-visible { outline:3px solid #119abb; outline-offset:2px; }
+    @media(max-width:390px) {
+      .stats-dialog-header, .stats-dialog-footer, .stats-dialog-body { padding-left:12px; padding-right:12px; }
+      .stats-resumo { padding:10px; gap:8px; }
+      .stats-detail-grid > div { padding:5px; }
+    }
   </style>
 </head>
 <body>
@@ -1035,68 +1068,64 @@
     </div>
   </div>
 
-  <!-- Modal de Estatísticas do Dia -->
-  <div id="modalStats" class="modal">
-    <div class="modal-content" style="max-width:420px;max-height:calc(100dvh - 24px);overflow-y:auto;">
-      <h3><i class="fas fa-chart-bar"></i> Estatísticas do Dia <span style="font-size:0.7rem;font-weight:500;color:var(--gray);" id="statsDateLabel"></span></h3>
-      <div class="stats-grid" style="margin-top:12px;">
-        <div class="stat-card min">
-          <div class="stat-label">🔴 Mínimo</div>
-          <div class="stat-value" id="statMin">--</div>
-          <div class="stat-unit">%</div>
-          <div class="stat-sub" id="statMinTime">--:--</div>
+  <dialog id="modalStats" class="stats-dialog" aria-labelledby="estatisticasTitulo">
+    <header class="stats-dialog-header">
+      <div>
+        <h2 id="estatisticasTitulo">Estatísticas do dia</h2>
+        <p id="statsDateLabel"></p>
+      </div>
+      <button type="button" class="stats-close" onclick="fecharModalStats()" aria-label="Fechar" autofocus>×</button>
+    </header>
+    <div class="stats-dialog-body">
+      <div class="stats-resumo">
+        <div>
+          <span>Consumo estimado</span>
+          <strong><span id="statConsumoDia">—</span> <small>L</small></strong>
         </div>
-        <div class="stat-card max">
-          <div class="stat-label">🟢 Máximo</div>
-          <div class="stat-value" id="statMax">--</div>
-          <div class="stat-unit">%</div>
-          <div class="stat-sub" id="statMaxTime">--:--</div>
-        </div>
-        <div class="stat-card avg">
-          <div class="stat-label">🔵 Média</div>
-          <div class="stat-value" id="statAvg">--</div>
-          <div class="stat-unit">%</div>
-          <div class="stat-sub" id="statReadings">-- leituras</div>
-        </div>
-        <div class="stat-card fill">
-          <div class="stat-label">📈 Maior enchimento</div>
-          <div class="stat-value" id="statFill">--</div>
-          <div class="stat-unit">% ganho</div>
-          <div class="stat-sub" id="statFillTime">--:--</div>
-        </div>
-        <div class="stat-card empty">
-          <div class="stat-label">📉 Maior consumo</div>
-          <div class="stat-value" id="statEmpty">--</div>
-          <div class="stat-unit">% gasto</div>
-          <div class="stat-sub" id="statEmptyTime">--:--</div>
-        </div>
-        <div class="stat-card hours">
-          <div class="stat-label">🕐 Última leitura</div>
-          <div class="stat-value" id="statLastHour">--:--</div>
-          <div class="stat-unit"></div>
-          <div class="stat-sub" id="statLastAgo">há --min</div>
-        </div>
-        <div class="stat-card empty">
-          <div class="stat-label">Consumo estimado</div>
-          <div class="stat-value" id="statConsumoDia">—</div>
-          <div class="stat-unit">L</div>
-        </div>
-        <div class="stat-card min">
-          <div class="stat-label">Leituras com falha</div>
-          <div class="stat-value" id="statFalhasDia">—</div>
-        </div>
-        <div class="stat-card hours">
-          <div class="stat-label">Sinal LoRa médio</div>
-          <div class="stat-value" id="statLoraDia">—</div>
-          <div class="stat-unit">dBm</div>
+        <div>
+          <span>Última leitura válida</span>
+          <strong id="statLastHour">—</strong>
+          <small id="statLastAgo">—</small>
         </div>
       </div>
-      <div class="modal-buttons" style="margin-top:16px;">
-        <button class="btn btn-cancel" onclick="fecharModalStats()">Fechar</button>
-        <button class="btn btn-confirm" onclick="abrirGraficosHistorico()">Ver gráficos</button>
-      </div>
+
+      <section class="stats-section" aria-labelledby="statsNivelTitulo">
+        <div class="stats-section-heading">
+          <h3 id="statsNivelTitulo">Nível da água</h3>
+          <span id="statReadings">0 leituras válidas</span>
+        </div>
+        <div class="stats-range" id="statsNivelFaixa" hidden aria-hidden="true">
+          <div class="stats-range-track"><div class="stats-range-fill"></div></div>
+          <div class="stats-range-scale"><span>0%</span><span>50%</span><span>100%</span></div>
+        </div>
+        <dl class="stats-detail-grid stats-detail-three">
+          <div><dt>Mínimo</dt><dd><strong id="statMin">—</strong><small> %</small></dd><small id="statMinTime">—</small></div>
+          <div><dt>Média</dt><dd><strong id="statAvg">—</strong><small> %</small></dd></div>
+          <div><dt>Máximo</dt><dd><strong id="statMax">—</strong><small> %</small></dd><small id="statMaxTime">—</small></div>
+        </dl>
+      </section>
+
+      <section class="stats-section" aria-labelledby="statsVariacaoTitulo">
+        <h3 id="statsVariacaoTitulo">Variação entre leituras</h3>
+        <dl class="stats-detail-grid">
+          <div><dt>Maior subida</dt><dd><strong id="statFill">—</strong><small> p.p.</small></dd><small id="statFillTime">—</small></div>
+          <div><dt>Maior queda</dt><dd><strong id="statEmpty">—</strong><small> p.p.</small></dd><small id="statEmptyTime">—</small></div>
+        </dl>
+      </section>
+
+      <section class="stats-section" aria-labelledby="statsDiagnosticoTitulo">
+        <h3 id="statsDiagnosticoTitulo">Qualidade das leituras</h3>
+        <dl class="stats-detail-grid">
+          <div><dt>Leituras com falha</dt><dd><strong id="statFalhasDia">—</strong></dd></div>
+          <div><dt>Sinal LoRa médio</dt><dd><strong id="statLoraDia">—</strong><small> dBm</small></dd></div>
+        </dl>
+      </section>
     </div>
-  </div>
+    <footer class="stats-dialog-footer">
+      <button type="button" class="btn btn-cancel" onclick="fecharModalStats()">Fechar</button>
+      <button type="button" class="btn btn-confirm" onclick="abrirGraficosHistorico()">Ver gráficos</button>
+    </footer>
+  </dialog>
 
   <div id="modalNotif" class="modal" style="z-index:8100;">
     <div class="modal-content" style="max-width:340px; max-height:calc(100dvh - 24px); overflow-y:auto;">
@@ -1643,9 +1672,9 @@
 
   function abrirModalStats() {
     atualizarEstatisticas();
-    document.getElementById('modalStats').classList.add('show');
+    document.getElementById('modalStats').showModal();
   }
-  function fecharModalStats() { document.getElementById('modalStats').classList.remove('show'); }
+  function fecharModalStats() { document.getElementById('modalStats').close(); }
 
   function abrirGraficosHistorico() {
     fecharModalStats();
@@ -1681,6 +1710,12 @@
       soma += d.percentage;
     });
     const avg = Math.round(soma / dadosHoje.length);
+    const faixaNivel = document.getElementById('statsNivelFaixa');
+    faixaNivel.hidden = dadosHoje.length === 0;
+    if (dadosHoje.length) {
+      faixaNivel.style.setProperty('--minimo', minVal + '%');
+      faixaNivel.style.setProperty('--maximo', maxVal + '%');
+    }
 
     // Maior enchimento e maior consumo (variação entre leituras consecutivas)
     const ordem = dadosHoje;
@@ -1704,7 +1739,7 @@
     document.getElementById('statMax').textContent      = dadosHoje.length ? maxVal : '—';
     document.getElementById('statMaxTime').textContent  = maxTs ? fmt(maxTs) : '—';
     document.getElementById('statAvg').textContent      = dadosHoje.length ? avg : '—';
-    document.getElementById('statReadings').textContent = dadosHoje.length + ' leituras';
+    document.getElementById('statReadings').textContent = dadosHoje.length + (dadosHoje.length === 1 ? ' leitura válida' : ' leituras válidas');
     document.getElementById('statFill').textContent     = maiorEnchimento > 0 ? '+' + maiorEnchimento : '--';
     document.getElementById('statFillTime').textContent = maiorEnchimento > 0 ? fmt(tsEnchimento) : '--:--';
     document.getElementById('statEmpty').textContent    = maiorConsumo > 0 ? '-' + maiorConsumo : '--';
