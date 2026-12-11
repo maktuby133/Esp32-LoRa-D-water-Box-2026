@@ -1286,10 +1286,11 @@
     }
     #histChartCard #histMetricaMovel { min-height:34px; }
     #histChartCard .hist-controls.hist-periods {
-      grid-template-columns:repeat(7,minmax(0,1fr));
+      grid-template-columns:repeat(12,minmax(0,1fr));
       margin:4px 0;
     }
-    #histChartCard .hist-controls.hist-periods > button { grid-column:auto; }
+    #histChartCard .hist-controls.hist-periods > button { grid-column:span 3; }
+    #histChartCard .hist-controls.hist-periods > button:nth-child(n+5) { grid-column:span 4; }
     #histChartCard #histMetricStats { order:1; }
     #histChartCard .hist-footer { order:2; }
   }
