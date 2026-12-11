@@ -590,6 +590,10 @@
     .hist-note, .hist-footer { color:var(--gray); font-size:.73rem; margin:6px 0 0; }
     .hist-footer { display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px 12px; }
     #histChartCard [hidden] { display:none; }
+    #historicoMetricas { display:flex; flex:1; flex-direction:column; }
+    #historicoConsumoDiario .hist-metric-stats { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+    #consumoPeriodoDias { margin-left:5px; font:inherit; font-size:.82rem; }
+    .consumo-chart-area { position:relative; height:180px; }
 
     /* ── GRÁFICO HISTÓRICO ───────────────────────────── */
     #histChartCard { min-width: 0; padding: 12px 14px 10px; }
@@ -891,29 +895,51 @@
           <button type="button" class="hist-period-btn" data-metrica-historico="variacao" aria-pressed="false" onclick="selecionarMetricaHistorico('variacao')">Variação</button>
           <button type="button" class="hist-period-btn" data-metrica-historico="lora" aria-pressed="false" onclick="selecionarMetricaHistorico('lora')">Sinal LoRa</button>
           <button type="button" class="hist-period-btn" data-metrica-historico="sensor" aria-pressed="false" onclick="selecionarMetricaHistorico('sensor')">Sensor</button>
+          <button type="button" class="hist-period-btn" data-metrica-historico="consumo" aria-pressed="false" onclick="selecionarMetricaHistorico('consumo')">Consumo por dia</button>
         </div>
-        <div class="hist-controls hist-periods" role="group" aria-label="Período do histórico">
-            <button class="hist-period-btn active" id="btn30m" aria-pressed="true" onclick="setPeriod(30)">30m</button>
-            <button class="hist-period-btn" id="btn1h" aria-pressed="false" onclick="setPeriod(60)">1h</button>
-            <button class="hist-period-btn" id="btn6h" aria-pressed="false" onclick="setPeriod(360)">6h</button>
-            <button class="hist-period-btn" id="btn12h" aria-pressed="false" onclick="setPeriod(720)">12h</button>
-            <button class="hist-period-btn" id="btn24h" aria-pressed="false" onclick="setPeriod(1440)">24h</button>
-            <button class="hist-period-btn" id="btn30d" aria-pressed="false" onclick="setPeriod(PERIODO_30_DIAS)">30 dias</button>
-            <button class="hist-period-btn" id="btnAll" aria-pressed="false" onclick="setPeriod(0)">Tudo</button>
+        <div id="historicoMetricas">
+          <div class="hist-controls hist-periods" role="group" aria-label="Período do histórico">
+              <button class="hist-period-btn active" id="btn30m" aria-pressed="true" onclick="setPeriod(30)">30m</button>
+              <button class="hist-period-btn" id="btn1h" aria-pressed="false" onclick="setPeriod(60)">1h</button>
+              <button class="hist-period-btn" id="btn6h" aria-pressed="false" onclick="setPeriod(360)">6h</button>
+              <button class="hist-period-btn" id="btn12h" aria-pressed="false" onclick="setPeriod(720)">12h</button>
+              <button class="hist-period-btn" id="btn24h" aria-pressed="false" onclick="setPeriod(1440)">24h</button>
+              <button class="hist-period-btn" id="btn30d" aria-pressed="false" onclick="setPeriod(PERIODO_30_DIAS)">30 dias</button>
+              <button class="hist-period-btn" id="btnAll" aria-pressed="false" onclick="setPeriod(0)">Tudo</button>
+          </div>
+          <dl id="histMetricStats" class="hist-metric-stats">
+            <div><dt>Mínimo</dt><dd id="histMin">—</dd></div>
+            <div><dt>Média</dt><dd id="histAvg">—</dd></div>
+            <div><dt>Máximo</dt><dd id="histMax">—</dd></div>
+          </dl>
+          <div id="histChartEmpty">Aguardando leituras…</div>
+          <div id="histChartWrapper" hidden>
+            <canvas id="histChart" role="img" aria-label="Gráfico da métrica e do período selecionados"></canvas>
+          </div>
+          <p id="histVariacaoLegenda" class="hist-note" hidden>Verde: ganho de volume. Laranja: queda de volume entre leituras.</p>
+          <div class="hist-footer">
+            <span id="histContagem">—</span>
+            <span id="histConsumoPeriodo">Consumo estimado: —</span>
+          </div>
         </div>
-        <dl id="histMetricStats" class="hist-metric-stats">
-          <div><dt>Mínimo</dt><dd id="histMin">—</dd></div>
-          <div><dt>Média</dt><dd id="histAvg">—</dd></div>
-          <div><dt>Máximo</dt><dd id="histMax">—</dd></div>
-        </dl>
-        <div id="histChartEmpty">Aguardando leituras…</div>
-        <div id="histChartWrapper" hidden>
-          <canvas id="histChart" role="img" aria-label="Gráfico da métrica e do período selecionados"></canvas>
-        </div>
-        <p id="histVariacaoLegenda" class="hist-note" hidden>Verde: ganho de volume. Laranja: queda de volume entre leituras.</p>
-        <div class="hist-footer">
-          <span id="histContagem">—</span>
-          <span id="histConsumoPeriodo">Consumo estimado: —</span>
+        <div id="historicoConsumoDiario" hidden>
+          <div class="hist-periods">
+            <label for="consumoPeriodoDias">Período</label>
+            <select id="consumoPeriodoDias" onchange="alterarDiasConsumo(Number(this.value))">
+              <option value="7">Últimos 7 dias</option>
+              <option value="30">Últimos 30 dias</option>
+            </select>
+          </div>
+          <dl class="hist-metric-stats">
+            <div><dt>Média por dia válido</dt><dd id="consumoMediaDia">—</dd></div>
+            <div><dt>Maior consumo diário</dt><dd id="consumoMaiorDia">—</dd></div>
+          </dl>
+          <div id="consumoChartWrapper" class="consumo-chart-area" hidden>
+            <canvas id="consumoChart" role="img" aria-label="Consumo estimado em litros por dia"></canvas>
+          </div>
+          <div id="consumoChartEmpty" class="hist-note"></div>
+          <p id="consumoCobertura" class="hist-note"></p>
+          <p class="hist-note">Azul: dia encerrado com ao menos 75% de cobertura. Âmbar: dia parcial. Lacunas acima de 3 h ficam sem estimativa.</p>
         </div>
       </section>
     </div>
@@ -1707,7 +1733,117 @@
     });
   }
 
+  const INTERVALO_MAXIMO_CONSUMO_MS = 3 * 3600000;
+  let diasConsumo = 7;
+  let graficoConsumo = null;
+
+  function alterarDiasConsumo(dias) {
+    diasConsumo = dias;
+    atualizarGrafico();
+  }
+
+  function consumoPorDia(leituras, agora, quantidade) {
+    const primeiroDia = new Date(agora);
+    primeiroDia.setHours(0, 0, 0, 0);
+    primeiroDia.setDate(primeiroDia.getDate() - quantidade + 1);
+    const cursor = new Date(primeiroDia);
+    const dias = Array.from({ length: quantidade }, () => {
+      const inicio = cursor.getTime();
+      cursor.setDate(cursor.getDate() + 1);
+      return { inicio, fim: cursor.getTime(), litros: 0, cobertura: 0 };
+    });
+    // O histórico da planilha fornece uma cadência comum para comparar os dias.
+    const amostras = leituras.filter(leitura =>
+      leitura.fromSheets && leitura.status !== 'cached' &&
+      leitura.timestamp >= primeiroDia.getTime() - INTERVALO_MAXIMO_CONSUMO_MS &&
+      leitura.timestamp <= agora
+    ).sort((a, b) => a.timestamp - b.timestamp);
+
+    let anterior = null;
+    for (const leitura of amostras) {
+      const valido = leitura.status !== 'sensor_error' && leitura.volumeValido !== false &&
+        Number.isFinite(leitura.liters) && leitura.liters >= 0;
+      const duracao = anterior ? leitura.timestamp - anterior.timestamp : 0;
+      if (valido && anterior && duracao > 0 && duracao <= INTERVALO_MAXIMO_CONSUMO_MS) {
+        const queda = Math.max(0, anterior.liters - leitura.liters);
+        for (const dia of dias) {
+          const trecho = Math.min(dia.fim, leitura.timestamp) - Math.max(dia.inicio, anterior.timestamp);
+          if (trecho <= 0) continue;
+          dia.cobertura += trecho;
+          dia.litros += queda * trecho / duracao;
+        }
+      }
+      anterior = valido ? leitura : null;
+    }
+    return dias.map(dia => ({
+      ...dia,
+      litros: dia.cobertura > 0 ? dia.litros : null,
+      completo: dia.fim <= agora && dia.cobertura >= (dia.fim - dia.inicio) * 0.75
+    }));
+  }
+
+  function atualizarConsumoDiario() {
+    const dias = consumoPorDia(historico, Date.now(), diasConsumo);
+    const completos = dias.filter(dia => dia.completo);
+    const parciais = dias.filter(dia => dia.litros !== null && !dia.completo).length;
+    const semEstimativa = dias.filter(dia => dia.litros === null).length;
+    const maior = completos.reduce((maximo, dia) => !maximo || dia.litros > maximo.litros ? dia : maximo, null);
+    const diaMes = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' });
+    const litros = valor => valor.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' L';
+    const media = completos.length ? completos.reduce((soma, dia) => soma + dia.litros, 0) / completos.length : null;
+    document.getElementById('consumoMediaDia').textContent = media === null ? '—' : litros(media);
+    document.getElementById('consumoMaiorDia').textContent = maior ? diaMes.format(maior.inicio) + ' · ' + litros(maior.litros) : '—';
+    document.getElementById('consumoCobertura').textContent =
+      completos.length + (completos.length === 1 ? ' dia válido' : ' dias válidos') +
+      ' · ' + parciais + ' ' + (parciais === 1 ? 'parcial' : 'parciais') + ' · ' + semEstimativa + ' sem estimativa';
+
+    const area = document.getElementById('consumoChartWrapper');
+    const vazio = document.getElementById('consumoChartEmpty');
+    area.hidden = typeof Chart !== 'function' || semEstimativa === dias.length;
+    vazio.hidden = !area.hidden;
+    if (area.hidden) {
+      vazio.textContent = semEstimativa === dias.length ? 'Sem pares de leituras válidas no período.' : 'Gráfico indisponível.';
+      return;
+    }
+    if (!graficoConsumo) {
+      graficoConsumo = new Chart(document.getElementById('consumoChart'), {
+        type: 'bar',
+        data: { labels: [], datasets: [{ label: 'Consumo estimado', data: [], borderRadius: 4, maxBarThickness: 38 }] },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: item => litros(item.parsed.y) + (item.dataset.backgroundColor[item.dataIndex] === '#a65c11' ? ' · parcial' : ''),
+                afterLabel: item => 'Somente quedas de volume entre leituras válidas.'
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { maxRotation: 0, maxTicksLimit: 8 } },
+            y: { beginAtZero: true, ticks: { maxTicksLimit: 5, callback: valor => litros(valor) } }
+          }
+        }
+      });
+    }
+    graficoConsumo.data.labels = dias.map(dia => diaMes.format(dia.inicio));
+    const serie = graficoConsumo.data.datasets[0];
+    serie.data = dias.map(dia => dia.litros);
+    serie.backgroundColor = dias.map(dia => dia.completo ? '#0077b6' : '#a65c11');
+    graficoConsumo.update('none');
+  }
+
   function atualizarGrafico() {
+    const diario = metricaHistorico === 'consumo';
+    document.getElementById('historicoMetricas').hidden = diario;
+    document.getElementById('historicoConsumoDiario').hidden = !diario;
+    if (diario) {
+      atualizarConsumoDiario();
+      return;
+    }
     const fim = Date.now();
     const inicio = periodoMinutos > 0 ? fim - periodoMinutos * 60000 : 0;
     const leituras = historico.filter(leitura =>
