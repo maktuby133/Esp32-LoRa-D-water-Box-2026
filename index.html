@@ -755,7 +755,6 @@
     .cabecalho-acoes { display:flex; flex-wrap:wrap; gap:7px; }
     #mainContainer .cabecalho-acoes button { min-height:38px; margin:0; justify-content:center; border:1px solid #ffffff36; border-radius:10px; background:#ffffff16; color:#fff; font-size:.76rem; padding:6px 11px; cursor:pointer; }
     #mainContainer .cabecalho-acoes button:hover { background:#ffffff2b; }
-    #mainContainer #deviceBadge { min-height:38px; background:#ffffff16; color:#fff; border-color:#ffffff36; cursor:default; }
     #mainContainer :focus-visible { outline:3px solid #0098c0; outline-offset:3px; }
     #mainContainer .alert-banner { margin-top:10px; }
     .main-content { grid-template-columns:minmax(275px, .8fr) minmax(0, 1.2fr); gap:14px; margin:14px 0; }
@@ -1265,9 +1264,6 @@
     <header class="header">
       <div class="marca-painel"><img class="logo-nexora" src="https://ik.imagekit.io/jc61mftbsg/logo-nexora.png" width="1774" height="887" alt="Nexora Telemetry" decoding="async"><h1>Caixa d’água</h1></div>
       <div class="cabecalho-acoes">
-        <span class="device-badge" id="deviceBadge">
-          <i class="fas fa-microchip" aria-hidden="true"></i> <span id="deviceBadgeText">--</span>
-        </span>
         <button type="button" class="device-badge" id="compartilharAcesso" onclick="abrirCompartilhamento()">
           <i class="fas fa-qrcode" aria-hidden="true"></i> Compartilhar
         </button>
@@ -2906,7 +2902,6 @@
       status:   'caixas/agua/' + codigo + '/status',
       comandos: 'caixas/agua/' + codigo + '/comandos'
     };
-    document.getElementById('deviceBadgeText').textContent = codigo;
     document.getElementById('codigoScreen').classList.remove('show');
     document.getElementById('mainContainer').style.display = 'block';
     aberturaPainelEm = Date.now();
