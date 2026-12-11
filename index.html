@@ -1781,7 +1781,7 @@
   // ║   entrada e ficam só no navegador do usuário.        ║
   // ╚══════════════════════════════════════════════════════╝
   const MQTT_CONFIG = {
-    host: '', port: 8884, username: '', password: '',
+    host: '', port: 8884, path: '/mqtt', username: '', password: '',
     clientId: 'dash-lora-' + Math.random().toString(36).substr(2, 8)
   };
 
@@ -2869,8 +2869,7 @@
   }
 
   function connectMQTT() {
-    const port = /\.emqxsl\.com$/i.test(MQTT_CONFIG.host) ? 8084 : MQTT_CONFIG.port;
-    const url = `wss://${MQTT_CONFIG.host}:${port}/mqtt`;
+    const url = `wss://${MQTT_CONFIG.host}:${MQTT_CONFIG.port}${MQTT_CONFIG.path}`;
     adicionarLog('🔄 Conectando ao broker MQTT...');
     document.getElementById('loadingSub').textContent = 'Conectando ao broker...';
 
@@ -3051,9 +3050,21 @@
   // ╚══════════════════════════════════════════════════════╝
   const STORAGE_ACCESS_KEY = 'caixa_acesso_qr_v1';
 
+  function padronizarAcesso(config) {
+    if (!config) return null;
+    const padrao = /\.emqxsl\.com$/i.test(config.host || '') ? 8084 : 8884;
+    return {
+      ...config,
+      port: config.port == null ? padrao : Number(config.port),
+      path: config.path == null ? '/mqtt' : config.path
+    };
+  }
+
   function acessoValido(config) {
     return !!config && /^[0-9A-F]{6}$/.test(config.codigo || '') &&
       /^[a-z0-9][a-z0-9.-]{0,252}$/i.test(config.host || '') &&
+      Number.isInteger(config.port) && config.port >= 1 && config.port <= 65535 &&
+      typeof config.path === 'string' && /^\/[a-z0-9/_.-]{0,63}$/i.test(config.path) &&
       typeof config.username === 'string' && config.username.length > 0 &&
       typeof config.password === 'string' && config.password.length > 0;
   }
@@ -3062,12 +3073,14 @@
     const params = new URLSearchParams(location.hash.slice(1));
     let acesso;
     if (params.has('caixa')) {
-      acesso = {
+      acesso = padronizarAcesso({
         codigo: params.get('caixa'),
         host: params.get('host'),
+        port: params.get('port'),
+        path: params.get('path'),
         username: params.get('user'),
         password: params.get('pass')
-      };
+      });
       history.replaceState(null, '', location.pathname + location.search);
       if (!acessoValido(acesso)) {
         document.getElementById('codigoErro').textContent = 'Link inválido. Gere outro QR no portal do receptor.';
@@ -3075,7 +3088,7 @@
       }
       try { localStorage.setItem(STORAGE_ACCESS_KEY, JSON.stringify(acesso)); } catch(e) {}
     } else {
-      try { acesso = JSON.parse(localStorage.getItem(STORAGE_ACCESS_KEY) || 'null'); } catch(e) {}
+      try { acesso = padronizarAcesso(JSON.parse(localStorage.getItem(STORAGE_ACCESS_KEY) || 'null')); } catch(e) {}
     }
     if (acessoValido(acesso)) {
       Object.assign(MQTT_CONFIG, acesso);
@@ -3115,13 +3128,15 @@
   }
 
   function montarLinkCompartilhado(codigo, config, endereco) {
-    const acesso = { codigo, host: config.host, username: config.username, password: config.password };
+    const acesso = padronizarAcesso({ ...config, codigo });
     if (!acessoValido(acesso)) return '';
     const link = new URL(endereco);
     link.search = '';
     link.hash = new URLSearchParams({
       caixa: acesso.codigo,
       host: acesso.host,
+      port: String(acesso.port),
+      path: acesso.path,
       user: acesso.username,
       pass: acesso.password
     }).toString();
