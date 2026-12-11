@@ -1162,6 +1162,86 @@
     }
   }
 </style>
+<style id="nexora-graficos-pc">
+  .hist-painel-graficos { display:contents; }
+  .hist-composicao { display:none; }
+  @media(min-width:721px) {
+    #mainContainer .main-content {
+      grid-template-columns:minmax(285px,.74fr) minmax(0,1.26fr);
+      align-items:stretch;
+      gap:16px;
+    }
+    #mainContainer #histChartCard { --altura-historico:clamp(320px,48vh,430px); }
+    #histChartCard #histChartWrapper,
+    #histChartCard #consumoChartWrapper { padding-inline:2px; }
+    #histChartCard #consumoChart { display:block; width:100% !important; height:100% !important; }
+    #histChartCard .hist-nota-composicao { color:#496573; font-size:.72rem; }
+    #histChartCard .hist-composicao:not([hidden]) {
+      display:grid;
+      grid-template-columns:104px minmax(0,1fr);
+      align-items:center;
+      align-content:center;
+      gap:8px 12px;
+      min-width:0;
+      margin:0;
+      padding:10px;
+      border:1px solid #dce9ef;
+      border-radius:10px;
+      background:#f2f8fa;
+    }
+    .hist-composicao figcaption { grid-column:1/-1; font-weight:750; color:#12394d; font-size:.85rem; }
+    .hist-anel {
+      display:grid;
+      place-items:center;
+      width:100%;
+      aspect-ratio:1;
+      border-radius:50%;
+      background:conic-gradient(var(--fatias-historico,#dce9ef 0% 100%));
+    }
+    .hist-anel-centro {
+      display:grid;
+      place-content:center;
+      width:71%;
+      aspect-ratio:1;
+      border-radius:50%;
+      background:#fff;
+      text-align:center;
+      line-height:1.2;
+    }
+    .hist-anel-centro strong { color:#12394d; font-size:.91rem; font-variant-numeric:tabular-nums; }
+    .hist-anel-centro small { color:#496573; font-size:.62rem; }
+    .hist-legenda-composicao { list-style:none; display:grid; gap:5px; }
+    .hist-legenda-composicao li {
+      display:grid;
+      grid-template-columns:8px minmax(0,1fr) auto;
+      align-items:center;
+      gap:5px;
+      color:#25485a;
+      font-size:.73rem;
+      font-variant-numeric:tabular-nums;
+    }
+    .hist-legenda-composicao i { width:8px; height:8px; border-radius:50%; }
+    #histChartCard .hist-painel-graficos:has(.hist-composicao:not([hidden])) {
+      display:grid;
+      grid-template-columns:minmax(0,1fr);
+      gap:8px;
+      flex:1;
+    }
+    @container (min-width:580px) {
+      #histChartCard .hist-seletor-desktop { grid-template-columns:repeat(6,minmax(0,1fr)); }
+      #histChartCard .hist-painel-graficos:has(.hist-composicao:not([hidden])) {
+        grid-template-columns:minmax(0,1fr) minmax(144px,.36fr);
+      }
+      #histChartCard .hist-composicao:not([hidden]) {
+        grid-template-columns:minmax(0,1fr);
+        align-content:center;
+      }
+      .hist-anel { width:min(100%,124px); justify-self:center; }
+      .hist-composicao figcaption { text-align:center; }
+      .hist-nota-composicao { text-align:center; }
+    }
+  }
+</style>
 </head>
 <body>
 
@@ -1313,9 +1393,19 @@
             <div><dt>Média</dt><dd id="histAvg">—</dd></div>
             <div><dt>Máximo</dt><dd id="histMax">—</dd></div>
           </dl>
-          <div id="histChartEmpty">Aguardando leituras…</div>
-          <div id="histChartWrapper" hidden>
-            <canvas id="histChart" role="img" aria-label="Gráfico da métrica e do período selecionados"></canvas>
+          <div class="hist-painel-graficos">
+            <div id="histChartEmpty">Aguardando leituras…</div>
+            <div id="histChartWrapper" hidden>
+              <canvas id="histChart" role="img" aria-label="Gráfico da métrica e do período selecionados"></canvas>
+            </div>
+            <figure id="histComposicao" class="hist-composicao" aria-labelledby="histComposicaoTitulo" hidden>
+              <figcaption id="histComposicaoTitulo">Leituras por faixa de nível</figcaption>
+              <div id="histAnel" class="hist-anel" aria-hidden="true">
+                <div class="hist-anel-centro"><strong id="histAnelTotal"></strong><small>leituras</small></div>
+              </div>
+              <ul id="histComposicaoLegenda" class="hist-legenda-composicao"></ul>
+              <p id="histComposicaoNota" class="hist-nota-composicao"></p>
+            </figure>
           </div>
           <p id="histVariacaoLegenda" class="hist-note" hidden>Verde: ganho de volume. Laranja: queda de volume entre leituras.</p>
           <div class="hist-footer">
@@ -2294,6 +2384,58 @@
     graficoConsumo.update('none');
   }
 
+  function atualizarComposicaoHistorico(leituras, valoresNivel, falhas, numero) {
+    const painel = document.getElementById('histComposicao');
+    const nivel = metricaHistorico === 'nivel';
+    const sensor = metricaHistorico === 'sensor';
+    const total = nivel ? valoresNivel.length : leituras.length;
+    painel.hidden = (!nivel && !sensor) || !total;
+    if (painel.hidden) return;
+
+    const grupos = nivel ? [
+      { nome: 'Crítico · 0–10%', cor: '#b4232c', quantidade: 0 },
+      { nome: 'Baixo · 11–25%', cor: '#b86616', quantidade: 0 },
+      { nome: 'Médio · 26–79%', cor: '#bf910d', quantidade: 0 },
+      { nome: 'Alto · 80–100%', cor: '#18704a', quantidade: 0 }
+    ] : [
+      { nome: 'Válidas', cor: '#18704a', quantidade: total - falhas },
+      { nome: 'Com falha', cor: '#b4232c', quantidade: falhas }
+    ];
+
+    if (nivel) {
+      valoresNivel.forEach(valor => {
+        const indice = valor <= 10 ? 0 : valor <= 25 ? 1 : valor < 80 ? 2 : 3;
+        grupos[indice].quantidade++;
+      });
+    }
+
+    let acumulado = 0;
+    const fatias = grupos.filter(grupo => grupo.quantidade > 0).map(grupo => {
+      const inicio = acumulado / total * 100;
+      acumulado += grupo.quantidade;
+      return grupo.cor + ' ' + inicio + '% ' + (acumulado / total * 100) + '%';
+    });
+    document.getElementById('histAnel').style.setProperty('--fatias-historico', fatias.join(', '));
+    document.getElementById('histAnelTotal').textContent = numero.format(total);
+    document.getElementById('histComposicaoTitulo').textContent = nivel ? 'Leituras por faixa de nível' : 'Qualidade das leituras';
+    document.getElementById('histComposicaoNota').textContent = nivel
+      ? 'Percentual de leituras válidas em cada faixa.'
+      : 'Percentual das leituras recebidas no período.';
+    const legenda = document.getElementById('histComposicaoLegenda');
+    legenda.replaceChildren(...grupos.map(grupo => {
+      const item = document.createElement('li');
+      const indicador = document.createElement('i');
+      indicador.style.backgroundColor = grupo.cor;
+      indicador.setAttribute('aria-hidden', 'true');
+      const nome = document.createElement('span');
+      nome.textContent = grupo.nome;
+      const percentual = document.createElement('strong');
+      percentual.textContent = numero.format(grupo.quantidade / total * 100) + '%';
+      item.append(indicador, nome, percentual);
+      return item;
+    }));
+  }
+
   function atualizarGrafico() {
     const diario = metricaHistorico === 'consumo';
     document.getElementById('historicoMetricas').hidden = diario;
@@ -2314,6 +2456,7 @@
     const falhas = leituras.filter(leitura => leitura.status === 'sensor_error').length;
     const consumo = calcularConsumoEstimado(leituras);
     const numero = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+    atualizarComposicaoHistorico(leituras, valores, falhas, numero);
     const faixa = valores.length && metricaHistorico !== 'sensor'
       ? [
           Math.min(...valores),
