@@ -1010,6 +1010,30 @@
     #caixaVisao .caixa-metricas, #caixaVisao .caixa-estado { gap:5px; }
   }
 </style>
+  <style id="notificacoes-nexora">
+    #modalNotif { width:min(500px, calc(100% - 24px)); }
+    #modalNotif .stats-dialog-body { gap:10px; }
+    .notif-switch-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:9px 12px; border-radius:12px; background:#103b52; color:#fff; font-size:.9rem; font-weight:700; cursor:pointer; }
+    .notif-switch { position:relative; display:block; flex:0 0 44px; height:28px; }
+    .notif-switch input { position:absolute; inset:0; z-index:1; width:100%; height:100%; opacity:0; cursor:pointer; }
+    #sliderToggle { position:absolute; inset:0; border-radius:20px; background:#71828c; }
+    #sliderThumb { position:absolute; width:20px; height:20px; left:3px; top:4px; border-radius:50%; background:#fff; }
+    .notif-switch input:focus-visible + #sliderToggle { outline:3px solid #94e1f5; outline-offset:3px; }
+    .notif-section { display:grid; gap:7px; }
+    .notif-limite { padding:7px 9px; border-radius:8px; background:#eff6f9; }
+    .notif-check { display:flex; width:fit-content; align-items:center; gap:8px; min-height:26px; color:#234b60; font-size:.83rem; cursor:pointer; }
+    .notif-check input { width:16px; height:16px; flex:none; accent-color:#087697; }
+    .notif-faixa { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0 8px; align-items:center; margin:1px 0 0 24px; }
+    .notif-faixa label { color:#496573; font-size:.76rem; }
+    .notif-faixa output { color:#0b5f7d; font-size:.84rem; font-weight:800; font-variant-numeric:tabular-nums; }
+    .notif-limite-baixo output { color:#91500e; }
+    .notif-faixa input { grid-column:1/-1; width:100%; min-height:24px; accent-color:#087697; cursor:pointer; }
+    #notifStatusMsg { margin:0; padding:8px 10px; background:#e8f4f8; color:#234b60; border-radius:8px; font-size:.82rem; }
+    #notifStatusMsg:empty { display:none; }
+    #modalNotif .notif-acoes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    #modalNotif .notif-acoes button { justify-content:center; }
+    #mainContainer .log-header button { background:#12394d; color:#fff; }
+  </style>
 </head>
 <body>
 
@@ -1241,7 +1265,7 @@
       <div class="card" style="overflow:hidden;">
         <div class="log-header" style="flex-shrink:0;">
           <div class="card-header" style="margin:0;"><i class="fas fa-bell"></i> Log de Eventos</div>
-          <button class="btn btn-reboot" style="background:linear-gradient(135deg,#7b2cbf,#5a189a);" onclick="abrirModalNotif()"><i class="fas fa-bell"></i> Notificações</button>
+          <button class="btn btn-reboot" onclick="abrirModalNotif()"><i class="fas fa-bell"></i> Notificações</button>
         </div>
         <div id="updateHistory" style="max-height:150px;overflow-y:auto;flex-shrink:0;"></div>
       </div>
@@ -1307,58 +1331,59 @@
     </footer>
   </dialog>
 
-  <div id="modalNotif" class="modal" style="z-index:8100;">
-    <div class="modal-content" style="max-width:340px; max-height:calc(100dvh - 24px); overflow-y:auto;">
-      <h3><i class="fas fa-bell"></i> Configurar Notificações</h3>
-      <p style="font-size:0.82rem;color:var(--gray);margin-bottom:14px;">Receba alertas no celular mesmo com o painel fechado.</p>
+  <dialog id="modalNotif" class="stats-dialog notif-dialog" aria-labelledby="notifTitulo">
+    <header class="stats-dialog-header">
+      <div>
+        <h2 id="notifTitulo">Configurar notificações</h2>
+        <p>Receba avisos neste aparelho mesmo com o painel fechado.</p>
+      </div>
+      <button type="button" class="stats-close" onclick="fecharModalNotif()" aria-label="Fechar" autofocus>×</button>
+    </header>
 
-      <div style="display:flex;flex-direction:column;gap:14px;">
-        <div>
-          <label style="font-size:0.78rem;font-weight:700;color:var(--primary-dark);display:block;margin-bottom:4px;">
-            <input type="checkbox" id="ativarNivelBaixo" checked> Avisar se o nível for igual ou menor
-          </label>
-          <div style="display:flex;align-items:center;gap:8px;">
+    <div class="stats-dialog-body">
+      <label class="notif-switch-row" for="toggleNotif">
+        <span>Notificações neste aparelho</span>
+        <span class="notif-switch">
+          <input type="checkbox" id="toggleNotif" role="switch" onchange="toggleNotificacoes(this.checked)">
+          <span id="sliderToggle" aria-hidden="true"><span id="sliderThumb"></span></span>
+        </span>
+      </label>
+
+      <section class="stats-section notif-section" aria-labelledby="notifNivelTitulo">
+        <h3 id="notifNivelTitulo">Nível da água</h3>
+        <div class="notif-limite notif-limite-baixo">
+          <label class="notif-check"><input type="checkbox" id="ativarNivelBaixo" checked> Avisar com nível baixo</label>
+          <div class="notif-faixa">
+            <label for="sliderCritico">Igual ou abaixo de</label>
+            <output id="valCritico" for="sliderCritico">20%</output>
             <input type="range" id="sliderCritico" min="0" max="94" step="1" value="20"
-              oninput="document.getElementById('valCritico').textContent=this.value+'%'"
-              style="flex:1;">
-            <span id="valCritico" style="font-weight:800;color:#e63946;min-width:36px;">20%</span>
+                   oninput="document.getElementById('valCritico').textContent=this.value+'%'">
           </div>
         </div>
-
-        <div>
-          <label style="font-size:0.78rem;font-weight:700;color:var(--primary-dark);display:block;margin-bottom:4px;">
-            <input type="checkbox" id="ativarNivelAlto" checked> Avisar se o nível for igual ou maior
-          </label>
-          <div style="display:flex;align-items:center;gap:8px;">
+        <div class="notif-limite">
+          <label class="notif-check"><input type="checkbox" id="ativarNivelAlto" checked> Avisar com nível alto</label>
+          <div class="notif-faixa">
+            <label for="sliderEnchimento">Igual ou acima de</label>
+            <output id="valEnchimento" for="sliderEnchimento">80%</output>
             <input type="range" id="sliderEnchimento" min="6" max="100" step="1" value="80"
-              oninput="document.getElementById('valEnchimento').textContent=this.value+'%'"
-              style="flex:1;">
-            <span id="valEnchimento" style="font-weight:800;color:#38b000;min-width:36px;">80%</span>
+                   oninput="document.getElementById('valEnchimento').textContent=this.value+'%'">
           </div>
         </div>
+      </section>
 
-        <div style="display:flex;align-items:center;justify-content:space-between;padding:10px;background:#f8f9fa;border-radius:10px;">
-          <span style="font-size:0.8rem;font-weight:600;">Notificações ativas</span>
-          <label style="position:relative;display:inline-block;width:42px;height:24px;">
-            <input type="checkbox" id="toggleNotif" onchange="toggleNotificacoes(this.checked)" style="opacity:0;width:0;height:0;">
-            <span id="sliderToggle" style="position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background:#ccc;border-radius:24px;transition:.3s;">
-              <span style="position:absolute;content:'';height:18px;width:18px;left:3px;bottom:3px;background:white;border-radius:50%;transition:.3s;display:block;" id="sliderThumb"></span>
-            </span>
-          </label>
-        </div>
+      <section class="stats-section notif-section" aria-labelledby="notifSensorTitulo">
+        <h3 id="notifSensorTitulo">Sensor</h3>
+        <label class="notif-check"><input type="checkbox" id="ativarFalhaSensor"> Avisar se o sensor falhar</label>
+      </section>
 
-        <label><input type="checkbox" id="ativarFalhaSensor"> Avisar se o sensor falhar</label>
-      </div>
-
-      <div class="modal-buttons" style="margin-top:16px;">
-        <button type="button" class="btn btn-cancel" onclick="fecharModalNotif()">Fechar</button>
-        <button type="button" class="btn btn-confirm" id="salvarPush">Salvar avisos</button>
-        <button type="button" class="btn btn-cancel" id="testarPush">Testar aviso</button>
-      </div>
-      <div role="status" aria-live="polite" id="notifStatusMsg"
-        style="min-height:1.25em;margin-top:8px;font-size:0.85rem;text-align:center;color:var(--dark);"></div>
+      <p id="notifStatusMsg" role="status" aria-live="polite"></p>
     </div>
-  </div>
+
+    <footer class="stats-dialog-footer notif-acoes">
+      <button type="button" class="btn btn-cancel" id="testarPush">Testar aviso</button>
+      <button type="button" class="btn btn-confirm" id="salvarPush">Salvar avisos</button>
+    </footer>
+  </dialog>
 
 
   <script>
@@ -2717,15 +2742,15 @@
     document.getElementById('ativarFalhaSensor').checked = config.sensor;
     document.getElementById('notifStatusMsg').textContent = config.ativo ?
       'Avisos cadastrados neste aparelho.' : '';
-    document.getElementById('modalNotif').classList.add('show');
+    document.getElementById('modalNotif').showModal();
   }
 
-  function fecharModalNotif() { document.getElementById('modalNotif').classList.remove('show'); }
+  function fecharModalNotif() { document.getElementById('modalNotif').close(); }
 
   function toggleNotificacoes(ativo) { atualizarToggleVisual(ativo); }
 
   function atualizarToggleVisual(ativo) {
-    document.getElementById('sliderToggle').style.background = ativo ? '#7b2cbf' : '#ccc';
+    document.getElementById('sliderToggle').style.background = ativo ? '#007b9b' : '#71828c';
     document.getElementById('sliderThumb').style.transform = ativo ? 'translateX(18px)' : 'translateX(0)';
   }
 
