@@ -1242,6 +1242,58 @@
     }
   }
 </style>
+
+<style>
+  @media (max-width:720px) {
+    #mainContainer { padding:8px; gap:6px; }
+    #mainContainer .header {
+      display:grid;
+      grid-template-columns:minmax(0,1fr) auto;
+      align-items:center;
+      gap:5px 8px;
+      padding:6px 8px;
+      border-radius:12px;
+    }
+    .marca-painel { gap:6px; }
+    #mainContainer .header h1 { font-size:.94rem; }
+    .marca-painel .logo-nexora { width:46px; height:24px; border-radius:4px; }
+    .cabecalho-acoes { flex-wrap:nowrap; gap:4px; }
+    #mainContainer .cabecalho-acoes button {
+      display:grid;
+      place-items:center;
+      width:40px;
+      min-height:40px;
+      padding:0;
+      font-size:1rem;
+    }
+    .cabecalho-acoes .acao-texto { display:none; }
+    #mainContainer #cacheBadge { grid-column:1 / -1; justify-self:start; }
+
+    #mainContainer .main-content { gap:8px; margin:2px 0 8px; }
+    #mainContainer #caixaVisao, #mainContainer #histChartCard { padding-block:10px; }
+    #mainContainer .card-header { justify-content:flex-start; margin-bottom:4px; }
+    #caixaVisao .caixa-leitura { min-height:0; padding:2px 0; }
+    #caixaVisao .tank-wrapper { min-height:104px; }
+    #caixaVisao .caixa-atualizacao { margin-top:4px; }
+    #caixaVisao .caixa-metricas { margin:4px 0; }
+    #caixaVisao .caixa-metricas .info-card { min-height:40px; padding:3px; gap:1px; }
+    #caixaVisao .caixa-estado .status-item { min-height:32px; padding:4px 6px; }
+
+    #histChartCard .hist-metrica-movel {
+      grid-template-columns:auto minmax(0,1fr);
+      align-items:center;
+      gap:8px;
+    }
+    #histChartCard #histMetricaMovel { min-height:34px; }
+    #histChartCard .hist-controls.hist-periods {
+      grid-template-columns:repeat(7,minmax(0,1fr));
+      margin:4px 0;
+    }
+    #histChartCard .hist-controls.hist-periods > button { grid-column:auto; }
+    #histChartCard #histMetricStats { order:1; }
+    #histChartCard .hist-footer { order:2; }
+  }
+</style>
 </head>
 <body>
 
@@ -1264,14 +1316,14 @@
     <header class="header">
       <div class="marca-painel"><img class="logo-nexora" src="https://ik.imagekit.io/jc61mftbsg/logo-nexora.png" width="1774" height="887" alt="Nexora Telemetry" decoding="async"><h1>Caixa d’água</h1></div>
       <div class="cabecalho-acoes">
-        <button type="button" class="device-badge" id="compartilharAcesso" onclick="abrirCompartilhamento()">
-          <i class="fas fa-qrcode" aria-hidden="true"></i> Compartilhar
+        <button type="button" class="device-badge" id="compartilharAcesso" aria-label="Compartilhar" onclick="abrirCompartilhamento()">
+          <i class="fas fa-qrcode" aria-hidden="true"></i> <span class="acao-texto">Compartilhar</span>
         </button>
-        <button type="button" id="lastUpdateBig" onclick="abrirModalStats()" title="Ver estatísticas do dia">
-          <i class="fas fa-chart-bar" aria-hidden="true"></i> <span id="lastUpdateBigText">Estatísticas</span>
+        <button type="button" id="lastUpdateBig" aria-label="Estatísticas do dia" onclick="abrirModalStats()" title="Ver estatísticas do dia">
+          <i class="fas fa-chart-bar" aria-hidden="true"></i> <span id="lastUpdateBigText" class="acao-texto">Estatísticas</span>
         </button>
-        <button type="button" aria-haspopup="dialog" aria-controls="modalNotif" onclick="abrirModalNotif()">
-          <i class="fas fa-bell" aria-hidden="true"></i> Notificações
+        <button type="button" aria-haspopup="dialog" aria-controls="modalNotif" aria-label="Notificações" onclick="abrirModalNotif()">
+          <i class="fas fa-bell" aria-hidden="true"></i> <span class="acao-texto">Notificações</span>
         </button>
       </div>
       <span id="cacheBadge"><span id="cacheLabel">Última leitura salva</span></span>
