@@ -2614,10 +2614,7 @@
     } catch (erro) {
       return;
     }
-    if (historico.length === 0) return;
-    atualizarHistorico(true);
-    atualizarGrafico();
-    atualizarEstatisticas();
+    return historico.length > 0;
   }
 
   function carregarHistoricoSheets(deviceCode) {
@@ -2918,9 +2915,19 @@
     } catch (erro) {}
     atualizarEsperaInicial();
     iniciarVerificacaoTimeout();
-    restaurarHistoricoLocal();
     connectMQTT();
-    carregarHistoricoSheets(codigo);
+    const temHistoricoLocal = restaurarHistoricoLocal();
+
+    // Dá ao navegador tempo para exibir a leitura salva antes de desenhar os gráficos.
+    setTimeout(() => {
+      if (deviceMac !== codigo) return;
+      if (temHistoricoLocal) {
+        atualizarHistorico(aguardandoPrimeiroPacote);
+        atualizarGrafico();
+        atualizarEstatisticas();
+      }
+      carregarHistoricoSheets(codigo);
+    }, 100);
   }
 
   function montarLinkCompartilhado(codigo, config, endereco) {
