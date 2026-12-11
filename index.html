@@ -1137,6 +1137,31 @@
     }
   }
 </style>
+<style id="nexora-grafico-mobile">
+  @media(max-width:720px) {
+    #mainContainer #histChartCard {
+      --altura-historico:clamp(320px, 48dvh, 420px);
+      padding-inline:12px;
+    }
+    #histChartCard #histChartWrapper,
+    #histChartCard #consumoChartWrapper,
+    #histChartCard #histChartEmpty,
+    #histChartCard #consumoChartEmpty {
+      width:calc(100% + 20px);
+      max-width:none;
+      margin-inline:-10px;
+      border-radius:12px;
+    }
+    #histChartCard #histChartWrapper,
+    #histChartCard #consumoChartWrapper { padding:4px 1px 3px; }
+    #histChartCard #histChart,
+    #histChartCard #consumoChart {
+      display:block;
+      width:100% !important;
+      height:100% !important;
+    }
+  }
+</style>
 </head>
 <body>
 
@@ -2338,6 +2363,7 @@
     const horario = new Intl.DateTimeFormat('pt-BR', tempoCurto
       ? { hour: '2-digit', minute: '2-digit' }
       : { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const dataCurta = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' });
     const detalhe = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'medium' });
     const eixoVertical = {
       min: metrica.min,
@@ -2381,7 +2407,7 @@
     histChart.options.scales.x.ticks = {
       maxTicksLimit: window.innerWidth <= 600 ? 4 : 7,
       maxRotation: 0,
-      callback: valor => horario.format(valor)
+      callback: valor => !tempoCurto && window.innerWidth <= 720 ? dataCurta.format(valor) : horario.format(valor)
     };
     histChart.options.scales.y = eixoVertical;
     histChart.update('none');
