@@ -970,6 +970,46 @@
   #historyTableContainer .signal-dbm { min-width:0; }
   #histChartCard #histMetricaMovel { min-height:30px; padding-block:2px; }
 </style>
+<style id="caixa-nivel-ampliado">
+  #caixaVisao { display:flex; flex-direction:column; }
+  #caixaVisao .caixa-leitura {
+    flex:1 0 auto;
+    grid-template-columns:minmax(0,1fr) minmax(108px,.94fr);
+    gap:clamp(8px,1.4vw,16px);
+    min-height:235px;
+  }
+  #caixaVisao .tank-wrapper {
+    align-self:stretch;
+    height:auto;
+    min-height:205px;
+  }
+  #caixaVisao .tank { border-radius:21px 21px 17px 17px; }
+  #caixaVisao .tank-mark { font-size:.7rem; }
+  #caixaVisao #nivelDestaque {
+    font-size:clamp(2.85rem,6.1vw,5.15rem);
+    overflow-wrap:anywhere;
+  }
+  #caixaVisao .caixa-volume { font-size:clamp(1.2rem,2.5vw,1.65rem); }
+  #caixaVisao .caixa-metricas { gap:8px; margin-top:5px; }
+  #caixaVisao .caixa-metricas .info-card {
+    display:grid;
+    align-content:center;
+    gap:3px;
+    min-height:64px;
+    padding:7px 4px;
+  }
+  #caixaVisao .caixa-metricas .info-card-value { font-size:clamp(.88rem,1.3vw,1.03rem); }
+  #caixaVisao .caixa-estado { gap:8px; }
+  #caixaVisao .caixa-estado .status-item { min-height:50px; }
+  @media(min-width:721px) {
+    #caixaVisao .caixa-leitura { min-height:272px; }
+    #caixaVisao .tank-wrapper { min-height:245px; }
+  }
+  @media(max-width:380px) {
+    #caixaVisao #nivelDestaque { font-size:2.65rem; }
+    #caixaVisao .caixa-metricas, #caixaVisao .caixa-estado { gap:5px; }
+  }
+</style>
 </head>
 <body>
 
