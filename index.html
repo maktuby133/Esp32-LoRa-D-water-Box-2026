@@ -772,7 +772,6 @@
     .caixa-leitura .tank-marks { position:absolute; inset:12px 0 12px auto; width:31px; height:auto; margin:0; transform:none; }
     .caixa-leitura .tank-mark { font-size:.62rem; color:#496573; white-space:nowrap; right:0; }
     .caixa-leitura .tank-mark::before { content:none; }
-    #caixaVisao[data-estado="baixo"] #nivelDestaque { color:#9b510e; }
     #caixaVisao[data-estado="offline"] #nivelDestaque, #caixaVisao[data-estado="falha"] #nivelDestaque { color:#65727a; }
     .caixa-metricas { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-bottom:9px; }
     .caixa-metricas .info-card { padding:7px 5px; min-width:0; background:#f1f7fa; border:1px solid #e0edf1; box-shadow:none; }
@@ -1033,6 +1032,93 @@
     #modalNotif .notif-acoes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
     #modalNotif .notif-acoes button { justify-content:center; }
   </style>
+<style id="nexora-visor-agua">
+  #caixaVisao .caixa-leitura .tank {
+    isolation:isolate;
+    border:2px solid #9bbcc8;
+    border-radius:22px;
+    background:
+      linear-gradient(90deg, #174b6317, #fff9 33%, transparent 68%, #174b6324),
+      linear-gradient(to bottom, transparent calc(100% - 1px), #87aeb77a 0) 0 0 / 100% 25% repeat-y,
+      #edf6f8;
+    box-shadow:0 4px 12px #174b631f, inset 0 1px 12px #244c6222;
+  }
+
+  #caixaVisao .caixa-leitura .tank::after {
+    content:"";
+    position:absolute;
+    z-index:2;
+    top:8px;
+    bottom:8px;
+    left:7px;
+    width:16%;
+    pointer-events:none;
+    border-radius:16px;
+    background:linear-gradient(90deg, #ffffff7d, #ffffff08);
+  }
+
+  #caixaVisao .caixa-leitura .water {
+    --wave:#43d0e9;
+    background:linear-gradient(165deg, #43d0e9 0%, #149bbf 36%, #0877a6 74%, #09587f 100%);
+    box-shadow:inset 0 7px 12px -8px #f2ffff, inset 0 -12px 22px -14px #023956;
+    border-radius:0 0 18px 18px;
+  }
+
+  #caixaVisao .caixa-leitura .water::before {
+    top:-8px;
+    height:12px;
+    background:linear-gradient(to bottom, #a9f5ff, var(--wave) 62%);
+    animation-duration:4.2s;
+  }
+
+  #caixaVisao .caixa-leitura .water::after {
+    opacity:.55;
+    animation-duration:9s;
+  }
+
+  #caixaVisao .caixa-leitura .water.sensor-error::before {
+    background:linear-gradient(to bottom, #ffb9bf, #dc2626 62%);
+  }
+
+  #caixaVisao .caixa-leitura .water[style*="height: 0%"]::before,
+  #caixaVisao .caixa-leitura .water[style*="height:0%"]::before {
+    visibility:hidden;
+  }
+
+  #caixaVisao .caixa-leitura .tank-mark {
+    color:#365b6c;
+    font-variant-numeric:tabular-nums;
+  }
+
+  #caixaVisao .caixa-leitura .tank-mark::before {
+    content:"";
+    position:absolute;
+    right:100%;
+    width:5px;
+    height:1px;
+    margin-right:2px;
+    background:#80a5b4;
+  }
+
+  @media(prefers-reduced-motion:reduce) {
+    #caixaVisao .caixa-leitura .water,
+    #caixaVisao .caixa-leitura .water::before,
+    #caixaVisao .caixa-leitura .water::after {
+      animation:none;
+      transition:none;
+    }
+  }
+</style>
+<style id="cores-percentual-nexora">
+  #nivelDestaque[data-faixa="critico"] { color:#b4232c; }
+  #nivelDestaque[data-faixa="baixo"] { color:#a6530c; }
+  #nivelDestaque[data-faixa="medio"] { color:#826000; }
+  #nivelDestaque[data-faixa="alto"] { color:#18704a; }
+  #caixaVisao #nivelDestaque { transition:color .25s ease; }
+  @media(prefers-reduced-motion:reduce) {
+    #caixaVisao #nivelDestaque { transition:none; }
+  }
+</style>
 </head>
 <body>
 
@@ -1540,6 +1626,7 @@
     if (leituraNoPrazo()) return;
     document.getElementById('caixaVisao').dataset.estado = 'offline';
     document.getElementById('nivelDestaque').textContent = '—';
+    delete document.getElementById('nivelDestaque').dataset.faixa;
     document.getElementById('volumeDestaque').textContent = '— L';
     dadoRetained = false;
     document.getElementById('cacheBadge').classList.remove('show');
@@ -1761,6 +1848,7 @@
     const pct   = currentData.percentage;
     document.getElementById('caixaVisao').dataset.estado = currentData.erro ? 'falha' : pct <= 25 ? 'baixo' : 'normal';
     document.getElementById('nivelDestaque').textContent = currentData.erro ? '—' : pct + '%';
+    document.getElementById('nivelDestaque').dataset.faixa = currentData.erro ? '' : (pct <= 10 ? 'critico' : pct <= 25 ? 'baixo' : pct < 80 ? 'medio' : 'alto');
     document.getElementById('volumeDestaque').textContent = currentData.erro
       ? '— L' : currentData.liters.toLocaleString('pt-BR') + ' L';
     const water = document.getElementById('waterLevel');
