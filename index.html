@@ -1119,6 +1119,24 @@
     #caixaVisao #nivelDestaque { transition:none; }
   }
 </style>
+<style id="nexora-percentual-mobile">
+  @media(max-width:720px) {
+    #caixaVisao .caixa-leitura {
+      grid-template-columns:minmax(0,1fr) minmax(86px,.62fr);
+      gap:8px;
+    }
+    #caixaVisao .caixa-leitura > div:first-child {
+      container-type:inline-size;
+      min-width:0;
+    }
+    #caixaVisao #nivelDestaque {
+      font-size:clamp(2.1rem,15vw,5.1rem);
+      font-size:clamp(1.8rem,37cqi,5.1rem);
+      line-height:1.04;
+      white-space:nowrap;
+    }
+  }
+</style>
 </head>
 <body>
 
