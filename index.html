@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
-  <title>🌊 Monitor Caixa d'Água</title>
+  <title>Nexora Telemetry | Caixa d’água</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="./icone-caixa-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./icone-caixa-180.png">
@@ -750,6 +750,7 @@
     #mainContainer .card, .diagnostico { border:1px solid #dce8ee; background:#fff; border-radius:20px; box-shadow:0 5px 20px #173c5010; }
     #mainContainer .header { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:16px 20px; border-radius:20px; background:#12394d; color:white; text-align:left; }
     #mainContainer .header::before { display:none; }
+    .marca-painel > span { display:block; margin-top:3px; color:#c6dde6; font-size:.78rem; }
     #mainContainer .header h1 { color:white; margin:0; font-size:clamp(1.05rem, 2vw, 1.4rem); }
     .cabecalho-acoes { display:flex; flex-wrap:wrap; gap:7px; }
     #mainContainer .cabecalho-acoes button { min-height:38px; margin:0; justify-content:center; border:1px solid #ffffff36; border-radius:10px; background:#ffffff16; color:#fff; font-size:.76rem; padding:6px 11px; cursor:pointer; }
@@ -830,6 +831,22 @@
       .stats-detail-grid > div { padding:5px; }
     }
   </style>
+<style id="nexora-logo-header">
+
+.logo-nexora {
+  display:block;
+  flex:none;
+  width:112px;
+  height:56px;
+  object-fit:contain;
+  border-radius:9px;
+  background:#fff;
+}
+@media(max-width:600px) {
+  .logo-nexora { width:96px; height:48px; border-radius:7px; }
+}
+.marca-painel { display:flex; align-items:center; gap:12px; }
+</style>
 </head>
 <body>
 
@@ -843,14 +860,14 @@
   <div id="codigoScreen" class="show">
     <div class="codigo-card">
       <span class="codigo-icon">📡</span>
-      <h2>Monitor Caixa d'Água</h2>
+      <h2>Nexora Telemetry</h2>
       <p id="codigoErro" role="status">Abra o QR Code ou o link compartilhado pelo receptor.</p>
     </div>
   </div>
 
   <div class="container" id="mainContainer" style="display:none">
     <header class="header">
-      <h1><i class="fas fa-water" aria-hidden="true"></i> Caixa d’água</h1>
+      <div class="marca-painel"><img class="logo-nexora" src="https://ik.imagekit.io/jc61mftbsg/logo-nexora.png" width="1774" height="887" alt="Nexora Telemetry" decoding="async"><h1>Caixa d’água</h1></div>
       <div class="cabecalho-acoes">
         <button type="button" class="device-badge" id="deviceBadge" onclick="trocarDispositivo()" title="Trocar dispositivo">
           <i class="fas fa-microchip" aria-hidden="true"></i> <span id="deviceBadgeText">--</span>
