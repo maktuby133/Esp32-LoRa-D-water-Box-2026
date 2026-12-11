@@ -848,11 +848,11 @@
 .marca-painel { display:flex; align-items:center; gap:12px; }
 </style>
 <style id="historico-simetrico">
-  #histChartCard { container-type:inline-size; }
-  #histTitle { margin-bottom:12px; }
+  #histChartCard { container-type:inline-size; --altura-historico:clamp(260px, 37vh, 330px); }
+  #histTitle { margin-bottom:8px; }
   #histChartCard .hist-seletor-desktop {
     grid-template-columns:repeat(3,minmax(0,1fr));
-    gap:6px;
+    gap:4px;
   }
   @media(min-width:721px) {
     #histChartCard .hist-seletor-desktop { display:grid; }
@@ -860,12 +860,13 @@
   #histChartCard .hist-controls.hist-periods {
     display:grid;
     grid-template-columns:repeat(7,minmax(0,1fr));
-    gap:5px;
-    margin-top:10px;
+    gap:4px;
+    margin-top:6px;
   }
   #histChartCard .hist-controls > button {
     width:100%;
-    height:38px;
+    min-height:32px;
+    height:32px;
     padding:4px;
     border-radius:8px;
     text-align:center;
@@ -873,8 +874,8 @@
   }
   #histChartCard .hist-controls > button.active { box-shadow:none; }
   #histChartCard .hist-metric-stats {
-    gap:8px;
-    margin:12px 0;
+    gap:5px;
+    margin:7px 0;
     grid-auto-rows:1fr;
   }
   #histChartCard .hist-metric-stats > div {
@@ -882,14 +883,14 @@
     align-content:center;
     justify-items:center;
     min-width:0;
-    min-height:64px;
-    padding:6px 5px;
+    min-height:40px;
+    padding:3px 5px;
     text-align:center;
     border:1px solid #dce9ef;
   }
   #histChartCard .hist-metric-stats dt { color:#496573; line-height:1.18; }
   #histChartCard .hist-metric-stats dd {
-    margin:4px 0 0;
+    margin:2px 0 0;
     font-variant-numeric:tabular-nums;
     overflow-wrap:anywhere;
   }
@@ -899,14 +900,14 @@
   #histChartCard #consumoChartEmpty {
     box-sizing:border-box;
     margin:0;
-    min-height:220px;
+    min-height:var(--altura-historico);
     border:1px solid #dce9ef;
     border-radius:10px;
     background:#fcfeff;
   }
   #histChartCard #histChartWrapper,
-  #histChartCard #consumoChartWrapper { padding:6px; height:220px; }
-  #histChartCard #histChartWrapper { flex:1 0 220px; }
+  #histChartCard #consumoChartWrapper { padding:6px; height:var(--altura-historico); }
+  #histChartCard #histChartWrapper { flex:1 0 var(--altura-historico); }
   #histChartCard #consumoChartEmpty {
     display:grid;
     place-items:center;
@@ -919,7 +920,7 @@
     align-items:center;
     gap:8px;
   }
-  #historicoConsumoDiario #consumoPeriodoDias { width:100%; min-height:38px; margin:0; }
+  #historicoConsumoDiario #consumoPeriodoDias { width:100%; min-height:34px; margin:0; }
   #histChartCard .hist-footer {
     display:grid;
     grid-template-columns:repeat(2,minmax(0,1fr));
@@ -929,8 +930,8 @@
   #histChartCard .hist-footer > span {
     display:grid;
     place-items:center;
-    min-height:36px;
-    padding:4px;
+    min-height:26px;
+    padding:3px;
     text-align:center;
     background:#f1f7fa;
     border-radius:8px;
@@ -963,6 +964,7 @@
   #historyTableContainer thead { position:sticky; top:0; z-index:1; background:#12394d; }
   #historyTableContainer .signal-cell { display:grid; justify-items:center; gap:1px; }
   #historyTableContainer .signal-dbm { min-width:0; }
+  #histChartCard #histMetricaMovel { min-height:34px; padding-block:4px; }
 </style>
 </head>
 <body>
