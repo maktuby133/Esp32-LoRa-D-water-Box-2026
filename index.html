@@ -848,8 +848,8 @@
 .marca-painel { display:flex; align-items:center; gap:12px; }
 </style>
 <style id="historico-simetrico">
-  #histChartCard { container-type:inline-size; --altura-historico:clamp(260px, 37vh, 330px); }
-  #histTitle { margin-bottom:8px; }
+  #histChartCard { container-type:inline-size; --altura-historico:clamp(300px, 44vh, 390px); }
+  #histTitle { margin-bottom:6px; }
   #histChartCard .hist-seletor-desktop {
     grid-template-columns:repeat(3,minmax(0,1fr));
     gap:4px;
@@ -865,9 +865,9 @@
   }
   #histChartCard .hist-controls > button {
     width:100%;
-    min-height:32px;
-    height:32px;
-    padding:4px;
+    min-height:28px;
+    height:28px;
+    padding:2px 3px;
     border-radius:8px;
     text-align:center;
     line-height:1.18;
@@ -875,22 +875,26 @@
   #histChartCard .hist-controls > button.active { box-shadow:none; }
   #histChartCard .hist-metric-stats {
     gap:5px;
-    margin:7px 0;
+    margin:5px 0;
     grid-auto-rows:1fr;
   }
   #histChartCard .hist-metric-stats > div {
-    display:grid;
+    display:flex;
+    align-items:baseline;
+    justify-content:center;
     align-content:center;
-    justify-items:center;
+    flex-wrap:wrap;
+    gap:1px 5px;
     min-width:0;
-    min-height:40px;
-    padding:3px 5px;
+    min-height:27px;
+    padding:2px 4px;
     text-align:center;
     border:1px solid #dce9ef;
   }
   #histChartCard .hist-metric-stats dt { color:#496573; line-height:1.18; }
   #histChartCard .hist-metric-stats dd {
-    margin:2px 0 0;
+    margin:0;
+    font-size:.78rem;
     font-variant-numeric:tabular-nums;
     overflow-wrap:anywhere;
   }
@@ -920,7 +924,7 @@
     align-items:center;
     gap:8px;
   }
-  #historicoConsumoDiario #consumoPeriodoDias { width:100%; min-height:34px; margin:0; }
+  #historicoConsumoDiario #consumoPeriodoDias { width:100%; min-height:30px; margin:0; }
   #histChartCard .hist-footer {
     display:grid;
     grid-template-columns:repeat(2,minmax(0,1fr));
@@ -930,8 +934,8 @@
   #histChartCard .hist-footer > span {
     display:grid;
     place-items:center;
-    min-height:26px;
-    padding:3px;
+    min-height:22px;
+    padding:2px;
     text-align:center;
     background:#f1f7fa;
     border-radius:8px;
@@ -964,7 +968,7 @@
   #historyTableContainer thead { position:sticky; top:0; z-index:1; background:#12394d; }
   #historyTableContainer .signal-cell { display:grid; justify-items:center; gap:1px; }
   #historyTableContainer .signal-dbm { min-width:0; }
-  #histChartCard #histMetricaMovel { min-height:34px; padding-block:4px; }
+  #histChartCard #histMetricaMovel { min-height:30px; padding-block:2px; }
 </style>
 </head>
 <body>
