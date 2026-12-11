@@ -9,6 +9,64 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icone-caixa-180.png">
   <meta name="theme-color" content="#092c4c">
   
+  <script>
+    (() => {
+      let solicitacao;
+      const linkComQr = new URLSearchParams(location.hash.slice(1)).has('caixa');
+      let acessoPorQr = false;
+      let avisoMostrado = false;
+      const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+      function mostrarInstalacao() {
+        const dialogo = document.getElementById('modalInstalarCaixa');
+        if (!dialogo || !acessoPorQr || avisoMostrado || document.hidden ||
+            typeof dialogo.showModal !== 'function' ||
+            matchMedia('(display-mode: standalone)').matches || navigator.standalone ||
+            (!solicitacao && !ios)) return;
+
+        avisoMostrado = true;
+        const botao = document.getElementById('instalarCaixa');
+        const instrucoes = document.getElementById('instalarCaixaIos');
+        botao.hidden = !solicitacao;
+        instrucoes.hidden = !!solicitacao;
+        dialogo.showModal();
+
+        botao.onclick = async () => {
+          const evento = solicitacao;
+          if (!evento) return;
+          solicitacao = null;
+          dialogo.close();
+          try {
+            await evento.prompt();
+          } catch (erro) {
+            botao.hidden = true;
+            document.getElementById('instalarCaixaAlternativa').hidden = false;
+            dialogo.showModal();
+          }
+        };
+      }
+
+      window.addEventListener('beforeinstallprompt', evento => {
+        if (!linkComQr) return;
+        evento.preventDefault();
+        solicitacao = evento;
+        mostrarInstalacao();
+      });
+      window.addEventListener('acesso-caixa-por-qr', () => {
+        acessoPorQr = true;
+        mostrarInstalacao();
+      });
+      window.addEventListener('appinstalled', () => {
+        solicitacao = null;
+        avisoMostrado = true;
+        const dialogo = document.getElementById('modalInstalarCaixa');
+        if (dialogo?.open) dialogo.close();
+      });
+      document.addEventListener('DOMContentLoaded', mostrarInstalacao);
+      document.addEventListener('visibilitychange', mostrarInstalacao);
+    })();
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -823,6 +881,7 @@
     .stats-range-scale { display:flex; justify-content:space-between; color:#526d7a; font-size:.67rem; margin-top:3px; }
     .stats-dialog-footer { position:sticky; bottom:0; justify-content:flex-end; border-top:1px solid #e2edf2; }
     .stats-dialog-footer button { min-height:39px; }
+    #modalInstalarCaixa [hidden] { display:none; }
     .stats-dialog :focus-visible { outline:3px solid #119abb; outline-offset:2px; }
     @media(max-width:390px) {
       .stats-dialog-header, .stats-dialog-footer, .stats-dialog-body { padding-left:12px; padding-right:12px; }
@@ -2970,6 +3029,7 @@
     if (acessoValido(acesso)) {
       Object.assign(MQTT_CONFIG, acesso);
       ativarDispositivo(acesso.codigo);
+      if (params.has('caixa')) window.dispatchEvent(new Event('acesso-caixa-por-qr'));
     }
   }
 
@@ -3303,6 +3363,20 @@
   iniciarTela();
   iniciarMqttWatchdog();
   </script>
+  <dialog id="modalInstalarCaixa" class="stats-dialog" aria-labelledby="instalarCaixaTitulo" aria-describedby="instalarCaixaTexto">
+    <header class="stats-dialog-header">
+      <h2 id="instalarCaixaTitulo">Instalar app da caixa d’água</h2>
+    </header>
+    <div class="stats-dialog-body">
+      <p id="instalarCaixaTexto">Adicione o painel à tela inicial para consultar o nível da caixa com um toque.</p>
+      <p id="instalarCaixaIos" hidden>No Safari, toque em <strong>Compartilhar</strong>, depois em <strong>Adicionar à Tela de Início</strong>. Ative <strong>Abrir como App da Web</strong> e toque em <strong>Adicionar</strong>.</p>
+      <p id="instalarCaixaAlternativa" hidden>Abra o menu do navegador e escolha <strong>Instalar app</strong> ou <strong>Adicionar à tela inicial</strong>.</p>
+    </div>
+    <form method="dialog" class="stats-dialog-footer">
+      <button type="submit" class="btn btn-cancel">Agora não</button>
+      <button type="button" class="btn" id="instalarCaixa" style="background:#0f526c;color:#fff" hidden>Instalar app</button>
+    </form>
+  </dialog>
   <dialog id="shareDialog" aria-labelledby="shareTitle">
     <form method="dialog" class="share-header">
       <span class="share-header-icon" aria-hidden="true"><i class="fas fa-qrcode"></i></span>
