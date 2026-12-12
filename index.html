@@ -1861,6 +1861,11 @@
     ultimaLeituraExibidaEm = quando;
     dadoRetained = true;
     processarDados(leitura, true, true, true);
+    if (!receptorOnline) {
+      const status = document.getElementById('receptorStatus');
+      status.textContent = 'Leitura das ' + new Date(quando).toLocaleTimeString('pt-BR');
+      status.className = 'status-value';
+    }
     document.getElementById('alertReceptor').classList.remove('show');
     document.getElementById('alertTransmitter').classList.remove('show');
     document.getElementById('alertReceptorNeverSeen').style.display = 'none';
