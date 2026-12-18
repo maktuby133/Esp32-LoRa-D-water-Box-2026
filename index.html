@@ -1793,9 +1793,9 @@
   // ╔══════════════════════════════════════════════════════╗
   // ║   TIMEOUTS — ajustados para SLEEP_SECONDS = 30s     ║
   // ║                                                      ║
-  // Sono de 50 s mais medição e envio. Uma perda isolada não apaga o nível.
-  const TRANSMITTER_TIMEOUT = 140000;
-  const ATRASO_LEITURA = 75000;
+  // Sono de 65 s mais medição e envio. Uma perda isolada não apaga o nível.
+  const TRANSMITTER_TIMEOUT = 160000;
+  const ATRASO_LEITURA = 90000;
   const RECEPTOR_TIMEOUT = 120000;
 
   let client                 = null;
@@ -1815,7 +1815,7 @@
   let ultimoValorValido      = null;
   let dadoRetained           = false;
   let transmitterOfflineSince = null;
-  const ESPERA_INICIAL_MS = 70000;
+  const ESPERA_INICIAL_MS = 90000;
   let aberturaPainelEm = 0;
   let ultimaLeituraExibidaEm = 0;
   let aguardandoPrimeiroPacote = true;
@@ -1868,7 +1868,7 @@
   function buscarLeitura() {
     if (!client?.connected || Date.now()-ultimaBusca < 15000) return;
     ultimaBusca = Date.now();
-    client.subscribe(TOPICS.dados, err => {
+    client.subscribe([TOPICS.dados, TOPICS.status], err => {
       if (err) console.warn('Falha ao consultar última leitura', err);
     });
   }
@@ -2935,11 +2935,25 @@
       if (client !== mqttClient) return;
       try {
         lastAnyMessageTime = Date.now();
-        const payload  = JSON.parse(message.toString());
+        let payload  = JSON.parse(message.toString());
         console.log('[MSG]', new Date().toLocaleTimeString(), topic, 'retain:', packet?.retain, 'cached:', payload.cached, 'pct:', payload.percentage);
 
         if (topic === TOPICS.status) {
-          if (packet?.retain) return;
+          const copia = payload.heartbeat === true && payload.transmitter_online === true &&
+            payload.ultima?.deviceID === deviceMac && Number(payload.ultima.epoch) > 0
+            ? payload.ultima : null;
+          // Um status retido serve de prévia, sem comprovar contato atual.
+          if (packet?.retain && !copia) return;
+          if (copia && Number(copia.epoch)*1000 > Math.max(lastDataMessageTime || 0, ultimaLeituraExibidaEm)) {
+            if (!packet?.retain && Math.abs(Date.now()-Number(payload.epoch)*1000)<45000) {
+              lastReceptorContactTime = Date.now();
+              processarStatus(payload);
+            }
+            payload = { ...copia, cached: true };
+            topic = TOPICS.dados;
+          } else if (packet?.retain) return;
+        }
+        if (topic === TOPICS.status) {
           if (payload.online === false) {
             perdaConfirmadaEm = 0;
             atualizarStatusReceptor(false);
@@ -3380,7 +3394,15 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
     if (!aberturaPainelEm) return;
-    perdaConfirmadaEm = 0;
+    try {
+      const salvo = JSON.parse(localStorage.getItem(chaveLeituraSalva()) || 'null');
+      if (salvo && salvo.quando > Math.max(lastDataMessageTime || 0, ultimaLeituraExibidaEm, perdaConfirmadaEm)
+          && Date.now() >= salvo.quando && Date.now()-salvo.quando < TRANSMITTER_TIMEOUT
+          && leituraValidaParaSalvar(salvo.leitura)) {
+        aguardandoPrimeiroPacote = true;
+        mostrarLeituraProvisoria(salvo.leitura, salvo.quando);
+      }
+    } catch {}
     buscarLeitura();
     atualizarEsperaInicial();
     verificarTimeoutAgora?.();
