@@ -27,30 +27,87 @@
           modoApp.matches || navigator.standalone === true;
       }
 
+      let entradaQR = false;
+      let atualizarConvite = () => {};
+      let oferecerAvisos = () => {};
+      window.addEventListener('nexora-acesso-valido', () => { entradaQR = true; });
+
       function iniciarBotao() {
-        const botao = document.getElementById('instalarCaixaCabecalho');
-        const dialogo = document.getElementById('modalInstalarCaixa');
-        const ajuda = document.getElementById('instalarCaixaAjuda');
-        function mostrarAjuda() {
-          ajuda.textContent = ios
-            ? 'No Safari, toque em Compartilhar → Adicionar à Tela de Início. Ative Abrir como App da Web, se aparecer, e toque em Adicionar.'
-            : 'Abra o menu do navegador e procure Instalar app ou Adicionar à tela inicial.';
+        const el = id => document.getElementById(id);
+        const botao = el('instalarCaixaCabecalho');
+        const dialogo = el('modalInstalarCaixa');
+        const ajuda = el('instalarCaixaAjuda');
+        const acao = el('instalarAgora');
+        const sair = el('seguirNavegador');
+        const titulo = el('instalarCaixaTitulo');
+        const texto = el('instalarCaixaTexto');
+        let avisos = false, exibido = false;
+        const instalado = () => modoApp.matches || navigator.standalone === true;
+        function abrir() {
           if (!dialogo.open) dialogo.showModal();
         }
-        botao.onclick = async () => {
-          const evento = promptDeInstalacao;
-          if (!evento) {
-            mostrarAjuda();
-            return;
-          }
-          promptDeInstalacao = null;
-          try {
-            await evento.prompt();
-          } catch {
-            mostrarAjuda();
+        function instrucoes() {
+          ajuda.hidden = false;
+          ajuda.textContent = ios
+            ? 'Abra o link no Safari. Toque em Compartilhar, escolha Adicionar à Tela de Início e toque em Adicionar. Se aparecer a opção Abrir como App da Web, deixe-a ativada.'
+            : /Android/i.test(navigator.userAgent)
+              ? 'Abra o link no Chrome. Toque no menu ⋮ e escolha Adicionar à tela inicial ou Instalar aplicativo. Confirme a instalação.'
+              : 'Procure o ícone de instalação na barra de endereços ou a opção Instalar aplicativo no menu do navegador.';
+          acao.hidden = true;
+        }
+        function convidar() {
+          if (botao.hidden || avisos) return;
+          exibido = true;
+          ajuda.hidden = true;
+          acao.hidden = false;
+          acao.textContent = promptDeInstalacao ? 'Instalar aplicativo' : 'Como instalar';
+          if (ios && !promptDeInstalacao) instrucoes();
+          abrir();
+        }
+        atualizarConvite = () => {
+          if (avisos) return;
+          if (dialogo.open && botao.hidden) dialogo.close();
+          if (entradaQR && !exibido && !botao.hidden) convidar();
+          else if (dialogo.open && promptDeInstalacao) {
+            acao.hidden = false;
+            acao.textContent = 'Instalar aplicativo';
+            ajuda.hidden = true;
           }
         };
+        oferecerAvisos = () => {
+          if (!deviceMac || !window.isSecureContext || !('serviceWorker' in navigator) ||
+              !('PushManager' in window) || !('Notification' in window) ||
+              Notification.permission === 'denied' || lerConfigNotif().ativo ||
+              document.querySelector('dialog[open]')) return;
+          const chaveAviso = 'convite_avisos:' + notifStorageKey();
+          try { if (localStorage.getItem(chaveAviso)) return; } catch {}
+          avisos = true;
+          titulo.textContent = 'Quer receber avisos da caixa?';
+          texto.textContent = 'Escolha os níveis de água e as falhas de sensor que devem gerar uma notificação.';
+          ajuda.hidden = true;
+          acao.hidden = false;
+          acao.textContent = 'Configurar notificações';
+          sair.textContent = 'Agora não';
+          abrir();
+          try { localStorage.setItem(chaveAviso, '1'); } catch {}
+        };
+        botao.onclick = convidar;
+        acao.onclick = async () => {
+          if (avisos) {
+            dialogo.close();
+            abrirModalNotif();
+            return;
+          }
+          const evento = promptDeInstalacao;
+          if (!evento) { instrucoes(); return; }
+          promptDeInstalacao = null;
+          dialogo.close();
+          try { await evento.prompt(); }
+          catch { if (!botao.hidden) { instrucoes(); abrir(); } }
+        };
         atualizarBotao();
+        atualizarConvite();
+        if (instalado()) oferecerAvisos();
       }
 
       window.addEventListener('beforeinstallprompt', evento => {
@@ -59,6 +116,7 @@
         instalacaoConfirmada = false;
         try { localStorage.removeItem(chave); } catch {}
         atualizarBotao();
+        atualizarConvite();
       });
       window.addEventListener('appinstalled', () => {
         promptDeInstalacao = null;
@@ -67,9 +125,10 @@
         const dialogo = document.getElementById('modalInstalarCaixa');
         if (dialogo?.open) dialogo.close();
         atualizarBotao();
+        oferecerAvisos();
       });
       document.addEventListener('DOMContentLoaded', iniciarBotao, {once:true});
-      modoApp.addEventListener?.('change', atualizarBotao);
+      modoApp.addEventListener?.('change', () => { atualizarBotao(); atualizarConvite(); });
     })();
   </script>
   <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
@@ -1396,6 +1455,19 @@
 #mainContainer .marca-painel .logo-nexora { width:44px;height:44px;flex:none; }
 @media(max-width:720px){#mainContainer .marca-painel .logo-nexora{width:32px;height:32px}}
 </style>
+<style>
+#modalInstalarCaixa{width:min(395px,calc(100% - 28px));border:0}
+#modalInstalarCaixa::backdrop{background:#041f36aa}
+.nx-convite{padding:24px;background:linear-gradient(#e6f7ff,#fff 56%);color:#092c4c}
+.nx-marca{display:flex;align-items:center;gap:12px;font-size:16px;font-weight:700}
+.nx-marca img{border-radius:12px}
+.nx-convite h2{margin:20px 0 10px;font-size:23px;line-height:1.22;color:#092c4c}
+.nx-convite p{font-size:15px;line-height:1.5;color:#34556c;margin:0 0 18px}
+#instalarCaixaAjuda{padding:12px;background:#edf7fb;border-radius:12px}
+.nx-convite button{font:inherit;font-weight:600;font-size:15px;cursor:pointer;min-height:46px;width:100%;border-radius:12px;border:none;padding:12px;background:#08618b;color:white}
+#seguirNavegador{margin-top:6px;background:white;color:#105478}
+#modalInstalarCaixa [hidden]{display:none!important}
+</style>
 </head>
 <body>
 <div id="nexoraAbertura" aria-hidden="true"><img src="./nexora-caixa-v2-512.png" width="512" height="512" alt="" fetchpriority="high"></div>
@@ -1460,7 +1532,7 @@
       <i class="fas fa-satellite-dish"></i> SEM SINAL DO TRANSMISSOR
     </div>
     <div id="alertReceptor" class="alert-banner alert-receptor">
-      <i class="fas fa-wifi"></i> RECEPTOR DESCONECTADO — verifique energia e WiFi do receptor
+      <i class="fas fa-wifi"></i> SEM RESPOSTA DO RECEPTOR HÁ PELO MENOS 120 s
     </div>
     <div id="alertReceptorNeverSeen" class="alert-banner" style="display:none; background:#e0e7ff; color:#1e3a8a; border:2px solid #3b82f6; padding:5px 12px; border-radius:8px; text-align:center; font-weight:600; font-size:0.9rem;">
       <i class="fas fa-clock"></i> Aguardando receptor... nenhum dado recebido ainda
@@ -1629,6 +1701,11 @@
           <i class="fas fa-broadcast-tower" aria-hidden="true"></i> <span>Conectando...</span>
         </div>
       </div>
+      <section style="padding:12px;text-align:left;color:#193c58;background:#f2f8fc;border-radius:12px;font-size:13px">
+        <strong>Registro de conexão</strong>
+        <div id="contatoRX" style="margin:6px 0"></div>
+        <div id="registroRX" style="max-height:180px;overflow:auto;white-space:pre-line;line-height:1.65"></div>
+      </section>
     </details>
 
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;flex-shrink:0;margin-bottom:10px;" id="bottomGrid">
@@ -1875,14 +1952,14 @@
   function mostrarOrigemSemLeitura() {
     if (leituraNoPrazo()) return;
     const agora = Date.now();
-    const confirmado = client?.connected && receptorOnline && perdaConfirmadaEm > 0 &&
+    const confirmado = mqttDesde && client?.connected && receptorOnline && perdaConfirmadaEm > 0 &&
       agora >= perdaConfirmadaEm && agora - perdaConfirmadaEm < 45000;
     document.getElementById('alertTransmitter').classList.remove('show');
-    const msg = !client?.connected ? 'PAINEL SEM CONEXÃO COM O EMQX'
+    const msg = !mqttDesde || !client?.connected ? 'PAINEL SEM CONEXÃO COM O EMQX'
       : confirmado ? 'RECEPTOR ONLINE · TRANSMISSOR SEM SINAL'
       : receptorOnline ? 'RECEPTOR ONLINE · AGUARDANDO LEITURA ATUALIZADA'
-      : agora - aberturaPainelEm >= RECEPTOR_TIMEOUT || lastReceptorContactTime
-        ? 'RECEPTOR SEM COMUNICAÇÃO' : 'AGUARDANDO SINAL DO RECEPTOR';
+      : estadoRX === 'Offline' ? 'RECEPTOR SEM COMUNICAÇÃO'
+      : 'AGUARDANDO CONFIRMAÇÃO DO RECEPTOR';
     document.getElementById('mensagemSemLeitura').textContent = msg;
     document.getElementById('sensorStatus').textContent = confirmado ? 'Sem sinal' : 'Sem dados';
     document.getElementById('alertSemLeitura').classList.add('show');
@@ -1900,11 +1977,7 @@
       zerarInterfaceOffline(receptorOnline ? 'transmitter' : 'receptor');
       document.getElementById('alertReceptorNeverSeen').style.display = 'none';
       mostrarOrigemSemLeitura();
-      if (!receptorOnline) {
-        const status = document.getElementById('receptorStatus');
-        status.textContent = 'Sem comunicação';
-        status.className = 'status-value offline';
-      }
+      avaliarRX();
       return;
     }
 
@@ -1976,46 +2049,40 @@
     if (lbl)  { lbl.textContent = '--%'; lbl.title = ''; }
   }
 
-  function atualizarStatusReceptor(online, texto) {
-    const receptorStatus = document.getElementById('receptorStatus');
-    const receptorItem   = document.getElementById('receptorStatusItem');
-    receptorOnline = online;
-    if (online) {
-      window._receptorOfflineSince = null;
-      receptorStatus.textContent = texto || 'Online';
-      receptorStatus.className   = 'status-value online';
-      receptorItem.style.background = '';
-      receptorItem.style.border     = '';
-      document.getElementById('alertReceptor').classList.remove('show');
-      document.getElementById('alertReceptorNeverSeen').style.display = 'none';
-      ['volumeCard','distanceCard','levelCard'].forEach(id => {
-        document.getElementById(id).classList.remove('offline');
-      });
-      // Re-renderiza interface com dados atuais se existirem (recupera do zerarInterfaceOffline)
-      if (currentData && currentData.percentage !== undefined &&
-          leituraNoPrazo()) {
-        atualizarInterface(dadoRetained);
-      }
-    } else if (!leituraNoPrazo()) {
-      if (!lastReceptorContactTime) {
-        receptorStatus.textContent = 'Aguardando...';
-        receptorStatus.className   = 'status-value warning-color';
-        receptorItem.style.background = 'linear-gradient(135deg,#fff7e6,#fef3c7)';
-        receptorItem.style.border     = '2px solid #ff9e00';
-        document.getElementById('alertReceptorNeverSeen').style.display = 'block';
-        document.getElementById('alertReceptor').classList.remove('show');
-      } else {
-        window._receptorOfflineSince = window._receptorOfflineSince || Date.now();
-        const segsOffline = Math.floor((Date.now() - window._receptorOfflineSince) / 1000);
-        receptorStatus.textContent = `Offline ${segsOffline}s`;
-        receptorStatus.className   = 'status-value offline';
-        receptorItem.style.background = 'linear-gradient(135deg,#fee2e2,#fecaca)';
-        receptorItem.style.border     = '2px solid #e63946';
-        document.getElementById('alertReceptor').classList.add('show');
-        document.getElementById('alertReceptorNeverSeen').style.display = 'none';
-        zerarInterfaceOffline('receptor');
-      }
-    }
+  let mqttDesde = 0, retornoEm = 0, estadoRX = '', registrosRX = [];
+  function chaveRX(){return 'rx_log:' + MQTT_CONFIG.host + ':' + deviceMac;}
+  function eventoRX(msg){
+    const hora = new Date().toLocaleString('pt-BR');
+    registrosRX.unshift(hora + ' · ' + msg);
+    registrosRX.length = Math.min(registrosRX.length,30);
+    document.getElementById('registroRX').textContent = registrosRX.join('\n');
+    try {localStorage.setItem(chaveRX(),JSON.stringify(registrosRX));} catch {}
+  }
+  function avaliarRX(agora = Date.now()){
+    const conectado = !!(mqttDesde && client?.connected);
+    const base = Math.max(mqttDesde, retornoEm);
+    const idade = lastReceptorContactTime ? Math.max(0,agora-lastReceptorContactTime) : Infinity;
+    const recente = lastReceptorContactTime && lastReceptorContactTime >= base && idade < 75000;
+    const prazo = Math.max(base,lastReceptorContactTime || 0)+RECEPTOR_TIMEOUT;
+    const estado = !conectado ? 'Conectando MQTT' : recente ? 'Online' :
+      agora >= prazo ? 'Offline' : 'Verificando';
+    receptorOnline = estado === 'Online';
+    document.getElementById('contatoRX').textContent = Number.isFinite(idade)
+      ? 'Último contato ao vivo há '+ Math.floor(idade/1000)+' s'
+      : 'Aguardando o primeiro contato ao vivo';
+    if (estado === estadoRX) return;
+    estadoRX = estado;
+    const tag = document.getElementById('receptorStatus');
+    tag.textContent = estado;
+    tag.className = 'status-value ' + (receptorOnline ? 'online' : estado==='Offline' ? 'offline' : 'warning-color');
+    document.getElementById('alertReceptor').classList.toggle('show',estado==='Offline');
+    document.getElementById('alertReceptorNeverSeen').style.display='none';
+    if (conectado) eventoRX('MQTT conectado · receptor ' + estado.toLowerCase());
+  }
+  function atualizarStatusReceptor(online) {
+    if (online) lastReceptorContactTime = Date.now();
+    else retornoEm = Date.now();
+    avaliarRX();
   }
 
   function processarStatus(payload) {
@@ -2043,17 +2110,11 @@
     verificarTimeoutAgora = () => {
       const agora = Date.now();
       if (document.hidden) return;
+      avaliarRX(agora);
       if (leituraNoPrazo(agora)) {
         if (indicarIdade(agora, dadoRetained)) buscarLeitura();
-        if (receptorOnline && (!client?.connected || agora-lastReceptorContactTime >= RECEPTOR_TIMEOUT)) {
-          atualizarStatusReceptor(false);
-          document.getElementById('receptorStatus').textContent = 'Sem confirmação';
-          document.getElementById('receptorStatus').className = 'status-value warning-color';
-        }
         return;
       }
-      if (receptorOnline && (!client?.connected || agora-lastReceptorContactTime >= RECEPTOR_TIMEOUT))
-        atualizarStatusReceptor(false);
       if (aguardandoPrimeiroPacote && !ultimaLeituraExibidaEm &&
           agora-aberturaPainelEm < ESPERA_INICIAL_MS && !perdaConfirmadaEm) return;
       transmitterActive = false;
@@ -2731,6 +2792,14 @@
   }
 
   function updateConnectionStatus(connected) {
+    if (connected && !mqttDesde) {
+      mqttDesde = Date.now();
+      eventoRX('MQTT conectado · tópicos confirmados');
+    } else if (!connected && mqttDesde) {
+      mqttDesde = 0;
+      eventoRX('Painel perdeu a conexão MQTT');
+    }
+    avaliarRX();
     const badge = document.getElementById('mqttStatus');
     if (connected) {
       badge.innerHTML = '<i class="fas fa-check-circle"></i> <span>MQTT Online</span>';
@@ -2955,6 +3024,7 @@
         }
         if (topic === TOPICS.status) {
           if (payload.online === false) {
+            eventoRX('Aviso de desconexão recebido pelo MQTT');
             perdaConfirmadaEm = 0;
             atualizarStatusReceptor(false);
             mostrarOrigemSemLeitura();
@@ -2992,7 +3062,7 @@
             aguardandoPrimeiroPacote = false;
             clearTimeout(esperaInicialTimer);
             document.getElementById('alertSemLeitura').classList.remove('show');
-            if (!previa) lastReceptorContactTime = quando;
+            if (!previa) lastReceptorContactTime = Date.now();
             // ── DADO AO VIVO ──
             dadoRetained                  = previa;
             ultimaLeituraExibidaEm = quando;
@@ -3023,6 +3093,7 @@
           }
 
         } else if (topic === TOPICS.status) {
+          if (!(payload.heartbeat === true || payload.online === true || payload.status === 'online')) return;
           lastReceptorContactTime = Date.now();
           ocultarLoading('Receptor online ✅');
           processarStatus(payload);
@@ -3062,6 +3133,7 @@
         document.getElementById('codigoErro').textContent = 'Link inválido. Gere outro QR no portal do receptor.';
         return;
       }
+      window.dispatchEvent(new Event("nexora-acesso-valido"));
       try { localStorage.setItem(STORAGE_ACCESS_KEY, JSON.stringify(acesso)); } catch(e) {}
     } else {
       try { acesso = JSON.parse(localStorage.getItem(STORAGE_ACCESS_KEY) || 'null'); } catch(e) {}
@@ -3082,6 +3154,12 @@
     document.getElementById('codigoScreen').classList.remove('show');
     document.getElementById('mainContainer').style.display = 'block';
     aberturaPainelEm = Date.now();
+    try {
+      const lista = JSON.parse(localStorage.getItem(chaveRX()) || '[]');
+      if(Array.isArray(lista)) registrosRX=lista.filter(x=>typeof x==='string').slice(0,30);
+    } catch {}
+    eventoRX('Painel aberto');
+    avaliarRX();
     try {
       const salvo = JSON.parse(localStorage.getItem(chaveLeituraSalva()) || 'null');
       if (salvo) mostrarLeituraProvisoria(salvo.leitura, salvo.quando);
@@ -3392,8 +3470,11 @@
   // ║    CORREÇÃO VISIBILIDADE — pausa timers em background║
   // ╚══════════════════════════════════════════════════════╝
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) return;
     if (!aberturaPainelEm) return;
+    if (document.hidden) {eventoRX('Painel em segundo plano');return;}
+    retornoEm = Date.now();
+    perdaConfirmadaEm = 0;
+    eventoRX('Painel voltou à tela · verificando conexão');
     try {
       const salvo = JSON.parse(localStorage.getItem(chaveLeituraSalva()) || 'null');
       if (salvo && salvo.quando > Math.max(lastDataMessageTime || 0, ultimaLeituraExibidaEm, perdaConfirmadaEm)
@@ -3413,16 +3494,16 @@
   iniciarMqttWatchdog();
   </script>
   <dialog id="modalInstalarCaixa" class="stats-dialog" aria-labelledby="instalarCaixaTitulo" aria-describedby="instalarCaixaTexto">
-    <header class="stats-dialog-header">
-      <h2 id="instalarCaixaTitulo">Instalar app da caixa d’água</h2>
-    </header>
-    <div class="stats-dialog-body">
-      <p id="instalarCaixaTexto">Adicione o painel à tela inicial para consultar o nível da caixa com um toque.</p>
-      <p id="instalarCaixaAjuda"></p>
+    <div class="nx-convite">
+      <div class="nx-marca"><img src="./nexora-caixa-v2-192.png" alt="" width="44" height="44">Nexora Telemetry</div>
+      <h2 id="instalarCaixaTitulo">Sua caixa d’água na tela inicial</h2>
+      <p id="instalarCaixaTexto">Instale o aplicativo para consultar o nível da água com um toque e configurar avisos no celular.</p>
+      <p id="instalarCaixaAjuda" role="status" hidden></p>
+      <form method="dialog">
+        <button type="button" id="instalarAgora">Instalar aplicativo</button>
+        <button type="submit" id="seguirNavegador">Continuar pelo navegador</button>
+      </form>
     </div>
-    <form method="dialog" class="stats-dialog-footer">
-      <button type="submit" class="btn btn-cancel">Fechar</button>
-    </form>
   </dialog>
   <dialog id="shareDialog" aria-labelledby="shareTitle">
     <form method="dialog" class="share-header">
