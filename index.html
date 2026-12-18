@@ -1793,14 +1793,10 @@
   // ╔══════════════════════════════════════════════════════╗
   // ║   TIMEOUTS — ajustados para SLEEP_SECONDS = 30s     ║
   // ║                                                      ║
-  // ║  TRANSMISSOR dorme 30s → ciclo real ~33–36s         ║
-  // ║  TIMEOUT = 3 ciclos (~120s) = folga para rede/mqtt  ║
-  // ║                                                      ║
-  // ║  RECEPTOR heartbeat a cada 30s                       ║
-  // ║  TIMEOUT = 3× (90s)                                  ║
-  // ╚══════════════════════════════════════════════════════╝
-  const TRANSMITTER_TIMEOUT  = 110000;       // Janela de validade da leitura LoRa
-  const RECEPTOR_TIMEOUT     = 120000;      // 2min — receptor sempre online
+  // Sono de 50 s mais medição e envio. Uma perda isolada não apaga o nível.
+  const TRANSMITTER_TIMEOUT = 140000;
+  const ATRASO_LEITURA = 75000;
+  const RECEPTOR_TIMEOUT = 120000;
 
   let client                 = null;
   // histChart declarado dentro de atualizarGrafico
@@ -1819,7 +1815,7 @@
   let ultimoValorValido      = null;
   let dadoRetained           = false;
   let transmitterOfflineSince = null;
-  const ESPERA_INICIAL_MS = 30000;
+  const ESPERA_INICIAL_MS = 70000;
   let aberturaPainelEm = 0;
   let ultimaLeituraExibidaEm = 0;
   let aguardandoPrimeiroPacote = true;
@@ -2028,13 +2024,34 @@
     }
   }
 
+  function indicarIdade(agora, salva) {
+    const idade = agora - Math.max(lastDataMessageTime || 0, ultimaLeituraExibidaEm);
+    const atrasada = idade >= ATRASO_LEITURA;
+    const badge = document.getElementById('cacheBadge');
+    badge.classList.toggle('show', Boolean(salva || atrasada));
+    const label = document.getElementById('cacheLabel');
+    label.textContent = atrasada
+      ? 'Última leitura há ' + Math.floor(idade / 1000) + ' s · aguardando atualização'
+      : 'Última leitura salva';
+    return atrasada;
+  }
+
   function iniciarVerificacaoTimeout() {
     const dashboardConnectTime = Date.now();
     if (!receptorOnline && !aguardandoPrimeiroPacote) atualizarStatusReceptor(false);
 
     verificarTimeoutAgora = () => {
       const agora = Date.now();
-      if (document.hidden || leituraNoPrazo(agora)) return;
+      if (document.hidden) return;
+      if (leituraNoPrazo(agora)) {
+        if (indicarIdade(agora, dadoRetained)) buscarLeitura();
+        if (receptorOnline && (!client?.connected || agora-lastReceptorContactTime >= RECEPTOR_TIMEOUT)) {
+          atualizarStatusReceptor(false);
+          document.getElementById('receptorStatus').textContent = 'Sem confirmação';
+          document.getElementById('receptorStatus').className = 'status-value warning-color';
+        }
+        return;
+      }
       if (receptorOnline && (!client?.connected || agora-lastReceptorContactTime >= RECEPTOR_TIMEOUT))
         atualizarStatusReceptor(false);
       if (aguardandoPrimeiroPacote && !ultimaLeituraExibidaEm &&
@@ -2119,7 +2136,7 @@
   }
 
   function atualizarInterface(isCached) {
-    document.getElementById('cacheBadge').classList.toggle('show', !!isCached);
+    indicarIdade(Date.now(), isCached);
     const pct   = currentData.percentage;
     document.getElementById('caixaVisao').dataset.estado = currentData.erro ? 'falha' : pct <= 25 ? 'baixo' : 'normal';
     document.getElementById('nivelDestaque').textContent = currentData.erro ? '—' : pct + '%';
@@ -2174,7 +2191,7 @@
     // Hora de atualização
     const horaExibir = (!isCached && currentData.datetime && currentData.datetime !== '--:--:--')
       ? currentData.datetime.split(' ')[0]
-      : new Date(isCached && ultimaLeituraExibidaEm ? ultimaLeituraExibidaEm : Date.now()).toLocaleTimeString('pt-BR');
+      : new Date(ultimaLeituraExibidaEm ? ultimaLeituraExibidaEm : Date.now()).toLocaleTimeString('pt-BR');
     document.getElementById('lastUpdate').textContent = horaExibir;
     atualizarLastUpdateBig(horaExibir, isCached);
 
@@ -2949,7 +2966,8 @@
           const quando = Number(payload.epoch)*1000;
           const idade = Date.now()-quando;
           if (!Number.isFinite(idade) || idade < -5000 || idade >= TRANSMITTER_TIMEOUT ||
-              quando <= Math.max(lastDataMessageTime || 0, ultimaLeituraExibidaEm, perdaConfirmadaEm)) return;
+              quando <= Math.max(lastDataMessageTime || 0, ultimaLeituraExibidaEm) ||
+              quando < perdaConfirmadaEm || ((isCached || isRetained) && quando === perdaConfirmadaEm)) return;
           if (idade < 0) {
             setTimeout(buscarLeitura, -idade+100);
             return;
