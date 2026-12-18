@@ -1827,7 +1827,7 @@
 
 
   function chaveLeituraSalva() {
-    return 'caixa_ultima_leitura_v1:' + MQTT_CONFIG.host.toLowerCase() + ':' + deviceMac;
+    return 'caixa_ultima_leitura_v2:' + MQTT_CONFIG.host.toLowerCase() + ':' + deviceMac;
   }
 
   function leituraValidaParaSalvar(payload) {
@@ -1861,11 +1861,6 @@
     ultimaLeituraExibidaEm = quando;
     dadoRetained = true;
     processarDados(leitura, true, true, true);
-    if (!receptorOnline) {
-      const status = document.getElementById('receptorStatus');
-      status.textContent = 'Leitura das ' + new Date(quando).toLocaleTimeString('pt-BR');
-      status.className = 'status-value';
-    }
     document.getElementById('alertReceptor').classList.remove('show');
     document.getElementById('alertTransmitter').classList.remove('show');
     document.getElementById('alertReceptorNeverSeen').style.display = 'none';
@@ -1873,17 +1868,27 @@
     document.getElementById('alertSemLeitura').classList.remove('show');
   }
 
+  let perdaConfirmadaEm = 0, ultimaBusca = 0;
+  function buscarLeitura() {
+    if (!client?.connected || Date.now()-ultimaBusca < 15000) return;
+    ultimaBusca = Date.now();
+    client.subscribe(TOPICS.dados, err => {
+      if (err) console.warn('Falha ao consultar última leitura', err);
+    });
+  }
   function mostrarOrigemSemLeitura() {
-    const mensagem = document.getElementById('mensagemSemLeitura');
-    if (!client?.connected) {
-      mensagem.textContent = 'PAINEL SEM CONEXÃO COM O EMQX';
-    } else if (receptorOnline) {
-      mensagem.textContent = 'RECEPTOR ONLINE · TRANSMISSOR SEM SINAL';
-    } else if (lastReceptorContactTime || Date.now() - aberturaPainelEm >= RECEPTOR_TIMEOUT) {
-      mensagem.textContent = 'RECEPTOR SEM COMUNICAÇÃO';
-    } else {
-      mensagem.textContent = 'AGUARDANDO SINAL DO RECEPTOR';
-    }
+    if (leituraNoPrazo()) return;
+    const agora = Date.now();
+    const confirmado = client?.connected && receptorOnline && perdaConfirmadaEm > 0 &&
+      agora >= perdaConfirmadaEm && agora - perdaConfirmadaEm < 45000;
+    document.getElementById('alertTransmitter').classList.remove('show');
+    const msg = !client?.connected ? 'PAINEL SEM CONEXÃO COM O EMQX'
+      : confirmado ? 'RECEPTOR ONLINE · TRANSMISSOR SEM SINAL'
+      : receptorOnline ? 'RECEPTOR ONLINE · AGUARDANDO LEITURA ATUALIZADA'
+      : agora - aberturaPainelEm >= RECEPTOR_TIMEOUT || lastReceptorContactTime
+        ? 'RECEPTOR SEM COMUNICAÇÃO' : 'AGUARDANDO SINAL DO RECEPTOR';
+    document.getElementById('mensagemSemLeitura').textContent = msg;
+    document.getElementById('sensorStatus').textContent = confirmado ? 'Sem sinal' : 'Sem dados';
     document.getElementById('alertSemLeitura').classList.add('show');
   }
 
@@ -2030,65 +2035,14 @@
     verificarTimeoutAgora = () => {
       const agora = Date.now();
       if (document.hidden || leituraNoPrazo(agora)) return;
-      const semReceptor = lastReceptorContactTime ? Math.floor((agora - lastReceptorContactTime)/1000) : 'null';
-      const semDados    = lastDataMessageTime     ? Math.floor((agora - lastDataMessageTime)/1000)     : 'null';
-      if (document.getElementById('alertSemLeitura').classList.contains('show')) mostrarOrigemSemLeitura();
-      console.log('[TIMEOUT]', new Date().toLocaleTimeString(), 'receptorOnline:', receptorOnline, 'semReceptor:', semReceptor+'s', 'transmitterActive:', transmitterActive, 'semDados:', semDados+'s');
-
-      // ── Receptor ──
-      if (lastReceptorContactTime === null) {
-        // Ainda não recebeu nenhum status — só marca offline após RECEPTOR_TIMEOUT desde o connect
-        const tempoSemContato = agora - dashboardConnectTime;
-        if (tempoSemContato > RECEPTOR_TIMEOUT && receptorOnline) {
-          window._receptorOfflineSince = agora;
-          atualizarStatusReceptor(false);
-          adicionarLog('⚠️ Receptor não respondeu desde a conexão', 'warning');
-        }
-      } else {
-        const tempoSemContato = agora - lastReceptorContactTime;
-        if (tempoSemContato > RECEPTOR_TIMEOUT && receptorOnline) {
-          window._receptorOfflineSince = agora;
-          atualizarStatusReceptor(false);
-          adicionarLog('⚠️ Receptor sem resposta', 'warning');
-        }
-        if (!receptorOnline) {
-          const segsOffline = Math.floor((agora - (window._receptorOfflineSince || agora)) / 1000);
-          const el = document.getElementById('receptorStatus');
-          if (el && el.textContent.startsWith('Offline')) el.textContent = `Offline ${segsOffline}s`;
-          document.getElementById('alertTransmitter').classList.remove('show');
-        }
-      }
-
-      // ── Transmissor ──
-      if (lastDataMessageTime) {
-        const tempoSemDados = agora - lastDataMessageTime;
-        secondsWithoutData  = Math.floor(tempoSemDados / 1000);
-        if (tempoSemDados >= TRANSMITTER_TIMEOUT && !window._transmitterAlertFired) {
-          window._transmitterAlertFired = true;
-          transmitterActive             = false;
-          transmitterOfflineSince       = agora;
-          adicionarLog('⚠️ Perda de sinal do transmissor', 'alert');
-          document.getElementById('alertTransmitter').classList.add('show');
-          zerarInterfaceOffline(receptorOnline ? 'transmitter' : 'receptor');
-          mostrarOrigemSemLeitura();
-        }
-        if (transmitterOfflineSince && !transmitterActive) {
-          secondsWithoutData = Math.floor((agora - transmitterOfflineSince) / 1000);
-        }
-        if (transmitterActive && !window._transmitterAlertFired) {
-          transmitterOfflineSince = null;
-        }
-      } else {
-        const tempoSemDados = agora - dashboardConnectTime;
-        secondsWithoutData  = Math.floor(tempoSemDados / 1000);
-        if (tempoSemDados >= TRANSMITTER_TIMEOUT && !window._transmitterAlertFired) {
-          window._transmitterAlertFired = true;
-          adicionarLog('⚠️ Transmissor não responde desde a abertura do painel', 'alert');
-          document.getElementById('alertTransmitter').classList.add('show');
-          document.getElementById('signalText').textContent = 'OFF';
-          mostrarOrigemSemLeitura();
-        }
-      }
+      if (receptorOnline && (!client?.connected || agora-lastReceptorContactTime >= RECEPTOR_TIMEOUT))
+        atualizarStatusReceptor(false);
+      if (aguardandoPrimeiroPacote && !ultimaLeituraExibidaEm &&
+          agora-aberturaPainelEm < ESPERA_INICIAL_MS && !perdaConfirmadaEm) return;
+      transmitterActive = false;
+      zerarInterfaceOffline('receptor');
+      mostrarOrigemSemLeitura();
+      if (!perdaConfirmadaEm || agora-perdaConfirmadaEm >= 45000) buscarLeitura();
     };
     setInterval(verificarTimeoutAgora, 1000);
   }
@@ -2165,6 +2119,7 @@
   }
 
   function atualizarInterface(isCached) {
+    document.getElementById('cacheBadge').classList.toggle('show', !!isCached);
     const pct   = currentData.percentage;
     document.getElementById('caixaVisao').dataset.estado = currentData.erro ? 'falha' : pct <= 25 ? 'baixo' : 'normal';
     document.getElementById('nivelDestaque').textContent = currentData.erro ? '—' : pct + '%';
@@ -2947,6 +2902,7 @@
 
     function aoDesconectar() {
       if (client !== mqttClient) return;
+      perdaConfirmadaEm = 0;
       if (subscribed) mostrarFalha('Conexão MQTT interrompida. Reconectando…');
       subscribed = false;
       subscriptionPending = false;
@@ -2965,26 +2921,19 @@
         const payload  = JSON.parse(message.toString());
         console.log('[MSG]', new Date().toLocaleTimeString(), topic, 'retain:', packet?.retain, 'cached:', payload.cached, 'pct:', payload.percentage);
 
-        // ── /status retained: LWT e estado do transmissor ──
-        if (packet && packet.retain && topic === TOPICS.status) {
-          if (payload.online === false && payload.heartbeat !== true) {
-            ocultarLoading('Receptor offline ❌');
-            lastReceptorContactTime = Date.now();
+        if (topic === TOPICS.status) {
+          if (packet?.retain) return;
+          if (payload.online === false) {
+            perdaConfirmadaEm = 0;
             atualizarStatusReceptor(false);
-            zerarInterfaceOffline('receptor');
+            mostrarOrigemSemLeitura();
             return;
           }
-          if (payload.heartbeat === true && payload.transmitter_online === false) {
-            if (leituraNoPrazo()) return;
-            transmitterActive             = false;
-            transmitterOfflineSince       = Date.now();
-            window._transmitterAlertFired = true;
-            ocultarLoading('Transmissor offline ❌');
-            document.getElementById('alertTransmitter').classList.add('show');
-            zerarInterfaceOffline('transmitter');
-            adicionarLog('⚠️ Receptor informa: transmissor offline', 'alert');
-            return;
-          }
+          const ts = Number(payload.epoch)*1000;
+          if (ts && (Date.now()-ts >= 45000 || ts > Date.now()+5000)) return;
+          perdaConfirmadaEm = payload.heartbeat === true && payload.transmitter_online === false &&
+            ts > 0 && ts > Math.max(lastDataMessageTime || 0, ultimaLeituraExibidaEm) ? ts : 0;
+          if (payload.transmitter_online === true && !leituraNoPrazo()) buscarLeitura();
         }
 
         // ── Filtro deviceID ──
@@ -2997,33 +2946,35 @@
           const isCached   = payload.cached === true;
           const isRetained = !isCached && !!(packet && packet.retain);
 
-          if (isCached || isRetained) {
-            // Retidos antigos ou sem data não confirmam comunicação.
-            if (payload.sensor_ok === true && Number(payload.epoch) > 0) {
-              payload.signal_quality = calcularQualidadeSinal(payload.lora_rssi || -100);
-              mostrarLeituraProvisoria(payload, Number(payload.epoch) * 1000);
-              atualizarEsperaInicial();
-            }
-          } else {
-            const quando = Date.now();
+          const quando = Number(payload.epoch)*1000;
+          const idade = Date.now()-quando;
+          if (!Number.isFinite(idade) || idade < -5000 || idade >= TRANSMITTER_TIMEOUT ||
+              quando <= Math.max(lastDataMessageTime || 0, ultimaLeituraExibidaEm, perdaConfirmadaEm)) return;
+          if (idade < 0) {
+            setTimeout(buscarLeitura, -idade+100);
+            return;
+          }
+          perdaConfirmadaEm = 0;
+          const previa = isCached || isRetained;
+          {
             aguardandoPrimeiroPacote = false;
             clearTimeout(esperaInicialTimer);
             document.getElementById('alertSemLeitura').classList.remove('show');
-            lastReceptorContactTime = quando;
+            if (!previa) lastReceptorContactTime = quando;
             // ── DADO AO VIVO ──
-            dadoRetained                  = false;
+            dadoRetained                  = previa;
+            ultimaLeituraExibidaEm = quando;
             lastDataMessageTime           = quando;
             secondsWithoutData            = 0;
             transmitterActive             = true;
             transmitterOfflineSince       = null;
             window._transmitterAlertFired = false;
 
-            let sensorOK     = payload.sensor_ok;
+            let sensorOK = payload.sensor_ok === true && leituraValidaParaSalvar(payload);
             const distancia  = parseFloat(payload.distance);
             const percentual = parseInt(payload.percentage);
             if (sensorOK !== false) {
               if (distancia < 0 || distancia === 0 || percentual < 0) sensorOK = false;
-              if (ultimoValorValido !== null && (percentual - ultimoValorValido.percentage) < -50) sensorOK = false;
             }
             if (sensorOK) {
               ultimoValorValido           = { percentage: percentual, liters: parseInt(payload.liters), distance: distancia, level: parseInt(payload.level) };
@@ -3034,8 +2985,9 @@
             document.getElementById('alertTransmitter').classList.remove('show');
             payload.signal_quality = calcularQualidadeSinal(payload.lora_rssi || -100);
             if (sensorOK) salvarUltimaLeitura(payload, quando);
-            processarDados(payload, sensorOK, false);
-            if (!receptorOnline) atualizarStatusReceptor(true, 'Online');
+            else { try { localStorage.removeItem(chaveLeituraSalva()); } catch {} }
+            processarDados(payload, sensorOK, previa, previa);
+            if (!previa && !receptorOnline) atualizarStatusReceptor(true, 'Online');
           }
 
         } else if (topic === TOPICS.status) {
@@ -3410,6 +3362,8 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
     if (!aberturaPainelEm) return;
+    perdaConfirmadaEm = 0;
+    buscarLeitura();
     atualizarEsperaInicial();
     verificarTimeoutAgora?.();
   });
